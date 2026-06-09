@@ -1,0 +1,2449 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Braintree Server SDK Demo</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@300;400;500;600&display=swap" rel="stylesheet">
+<style>
+/* ── Reset & Variables ─────────────────────────────────────────────────────── */
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+:root {
+  --bg:          #0d0f14;
+  --bg2:         #13161e;
+  --bg3:         #1a1e2a;
+  --border:      #252a38;
+  --border2:     #2e3448;
+  --accent:      #00b4d8;
+  --accent2:     #0077b6;
+  --success:     #06d6a0;
+  --error:       #ef233c;
+  --warn:        #f4a261;
+  --text:        #e2e8f0;
+  --text2:       #94a3b8;
+  --text3:       #64748b;
+  --mono:        'IBM Plex Mono', monospace;
+  --sans:        'IBM Plex Sans', sans-serif;
+  --radius:      6px;
+  --radius2:     10px;
+  --sidebar-w:   260px;
+  --header-h:    56px;
+}
+
+html { font-size: 14px; }
+body {
+  font-family: var(--sans);
+  background: var(--bg);
+  color: var(--text);
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+  overflow-x: hidden;
+}
+
+/* ── Scrollbar ──────────────────────────────────────────────────────────────── */
+::-webkit-scrollbar { width: 5px; height: 5px; }
+::-webkit-scrollbar-track { background: var(--bg2); }
+::-webkit-scrollbar-thumb { background: var(--border2); border-radius: 3px; }
+
+/* ── Header ─────────────────────────────────────────────────────────────────── */
+header {
+  position: fixed; top: 0; left: 0; right: 0; z-index: 100;
+  height: var(--header-h);
+  background: var(--bg2);
+  border-bottom: 1px solid var(--border);
+  display: flex; align-items: center; gap: 16px;
+  padding: 0 20px;
+}
+.logo {
+  display: flex; align-items: center; gap: 10px;
+  font-family: var(--mono); font-size: 13px; font-weight: 600;
+  color: var(--accent); letter-spacing: .04em; white-space: nowrap;
+}
+.logo svg { flex-shrink: 0; }
+.logo-sep { color: var(--border2); margin: 0 4px; }
+.header-badge {
+  font-family: var(--mono); font-size: 10px; font-weight: 500;
+  background: rgba(0,180,216,.12); color: var(--accent);
+  border: 1px solid rgba(0,180,216,.25);
+  border-radius: 4px; padding: 2px 8px;
+}
+.header-spacer { flex: 1; }
+.env-indicator {
+  display: flex; align-items: center; gap: 6px;
+  font-family: var(--mono); font-size: 11px; color: var(--warn);
+}
+.env-dot {
+  width: 6px; height: 6px; border-radius: 50%;
+  background: var(--warn);
+  box-shadow: 0 0 6px var(--warn);
+  animation: pulse 2s infinite;
+}
+@keyframes pulse {
+  0%,100% { opacity: 1; } 50% { opacity: .4; }
+}
+
+/* ── Layout ─────────────────────────────────────────────────────────────────── */
+.layout {
+  display: flex;
+  margin-top: var(--header-h);
+  min-height: calc(100vh - var(--header-h));
+}
+
+/* ── Sidebar ─────────────────────────────────────────────────────────────────── */
+.sidebar {
+  position: fixed;
+  top: var(--header-h); bottom: 0; left: 0;
+  width: var(--sidebar-w);
+  background: var(--bg2);
+  border-right: 1px solid var(--border);
+  overflow-y: auto;
+  padding: 12px 0 24px;
+}
+.sidebar-group { margin-bottom: 4px; }
+.sidebar-group-label {
+  font-family: var(--mono); font-size: 9px; font-weight: 600;
+  color: var(--text3); letter-spacing: .12em; text-transform: uppercase;
+  padding: 8px 16px 4px;
+}
+.sidebar-item {
+  display: flex; align-items: center; gap: 8px;
+  padding: 6px 16px 6px 24px;
+  font-size: 12.5px; color: var(--text2);
+  cursor: pointer;
+  border-left: 2px solid transparent;
+  transition: all .15s;
+  white-space: nowrap;
+}
+.sidebar-item:hover { color: var(--text); background: rgba(255,255,255,.03); }
+.sidebar-item.active {
+  color: var(--accent);
+  background: rgba(0,180,216,.06);
+  border-left-color: var(--accent);
+}
+.sidebar-method {
+  font-family: var(--mono); font-size: 9px; font-weight: 600;
+  padding: 1px 5px; border-radius: 3px;
+  background: rgba(0,180,216,.1); color: var(--accent);
+}
+
+/* ── Main ───────────────────────────────────────────────────────────────────── */
+.main {
+  margin-left: var(--sidebar-w);
+  flex: 1;
+  padding: 28px 32px 60px;
+  max-width: calc(100vw - var(--sidebar-w));
+}
+
+/* ── Credentials Panel ────────────────────────────────────────────────────── */
+.creds-panel {
+  background: var(--bg2);
+  border: 1px solid var(--border);
+  border-radius: var(--radius2);
+  margin-bottom: 24px;
+  overflow: hidden;
+}
+.creds-toggle {
+  display: flex; align-items: center; gap: 10px;
+  padding: 12px 16px; cursor: pointer;
+  font-family: var(--mono); font-size: 12px; color: var(--text2);
+  user-select: none;
+}
+.creds-toggle:hover { color: var(--text); }
+.creds-toggle .chevron {
+  margin-left: auto; transition: transform .2s;
+  color: var(--text3);
+}
+.creds-toggle.open .chevron { transform: rotate(180deg); }
+.creds-body { display: none; padding: 0 16px 16px; }
+.creds-body.open { display: block; }
+.creds-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.creds-note {
+  font-size: 11px; color: var(--text3); margin-bottom: 12px;
+  padding: 8px 10px;
+  background: rgba(244,162,97,.06);
+  border: 1px solid rgba(244,162,97,.15);
+  border-radius: var(--radius);
+}
+.creds-note strong { color: var(--warn); }
+
+/* ── API Section ─────────────────────────────────────────────────────────── */
+.api-section { display: none; }
+.api-section.active { display: block; }
+
+.section-header {
+  display: flex; align-items: baseline; gap: 12px;
+  margin-bottom: 6px;
+}
+.section-title {
+  font-family: var(--mono); font-size: 20px; font-weight: 600;
+  color: var(--text);
+}
+.section-subtitle {
+  font-size: 12px; color: var(--text3);
+  margin-bottom: 20px;
+}
+.doc-link {
+  font-family: var(--mono); font-size: 10px;
+  color: var(--accent); text-decoration: none;
+  border: 1px solid rgba(0,180,216,.25);
+  border-radius: 4px; padding: 2px 8px;
+  transition: all .15s;
+}
+.doc-link:hover { background: rgba(0,180,216,.1); }
+
+/* ── API Card ────────────────────────────────────────────────────────────── */
+.api-card {
+  background: var(--bg2);
+  border: 1px solid var(--border);
+  border-radius: var(--radius2);
+  margin-bottom: 16px;
+  overflow: hidden;
+  transition: border-color .2s;
+}
+.api-card:focus-within { border-color: var(--border2); }
+
+.api-card-header {
+  display: flex; align-items: center; gap: 10px;
+  padding: 12px 16px;
+  cursor: pointer; user-select: none;
+  border-bottom: 1px solid transparent;
+  transition: all .15s;
+}
+.api-card-header:hover { background: rgba(255,255,255,.02); }
+.api-card-header.open { border-bottom-color: var(--border); }
+
+.api-card-method {
+  font-family: var(--mono); font-size: 10px; font-weight: 600;
+  padding: 2px 7px; border-radius: 4px;
+}
+.method-post { background: rgba(6,214,160,.12); color: var(--success); }
+.method-get  { background: rgba(0,180,216,.12); color: var(--accent); }
+.method-del  { background: rgba(239,35,60,.12);  color: var(--error); }
+.method-put  { background: rgba(244,162,97,.12); color: var(--warn); }
+
+.api-card-name {
+  font-family: var(--mono); font-size: 13px; font-weight: 500; color: var(--text);
+}
+.api-card-desc { font-size: 11px; color: var(--text3); margin-left: auto; }
+.api-card-chevron { color: var(--text3); transition: transform .2s; margin-left: 8px; }
+.api-card-header.open .api-card-chevron { transform: rotate(180deg); }
+
+.api-card-body { display: none; padding: 16px; }
+.api-card-body.open { display: block; }
+
+/* ── Form Elements ────────────────────────────────────────────────────────── */
+.form-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 10px; }
+.form-grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.form-grid-3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 10px; }
+.form-full { grid-column: 1 / -1; }
+
+.field { display: flex; flex-direction: column; gap: 4px; }
+.field label {
+  font-family: var(--mono); font-size: 10px; font-weight: 500;
+  color: var(--text3); letter-spacing: .04em;
+  display: flex; align-items: center; gap: 4px;
+}
+.field label .req { color: var(--error); }
+.field label .badge {
+  font-size: 9px; padding: 0 4px; border-radius: 3px;
+  background: rgba(0,180,216,.1); color: var(--accent);
+}
+.field input, .field select, .field textarea {
+  background: var(--bg3);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  color: var(--text);
+  font-family: var(--mono); font-size: 12px;
+  padding: 7px 10px;
+  outline: none;
+  transition: border-color .15s;
+  width: 100%;
+}
+.field input:focus, .field select:focus, .field textarea:focus {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 2px rgba(0,180,216,.08);
+}
+.field input::placeholder, .field textarea::placeholder { color: var(--text3); }
+.field select option { background: var(--bg3); }
+.field textarea { resize: vertical; min-height: 60px; line-height: 1.5; }
+
+.form-section {
+  margin-top: 14px;
+  padding-top: 14px;
+  border-top: 1px solid var(--border);
+}
+.form-section-title {
+  font-family: var(--mono); font-size: 10px; font-weight: 600;
+  color: var(--text3); letter-spacing: .1em; text-transform: uppercase;
+  margin-bottom: 10px;
+}
+
+.checkbox-row {
+  display: flex; align-items: center; gap: 8px;
+  cursor: pointer;
+}
+.checkbox-row input[type="checkbox"] {
+  width: 14px; height: 14px; cursor: pointer;
+  accent-color: var(--accent);
+}
+.checkbox-row span {
+  font-family: var(--mono); font-size: 11px; color: var(--text2);
+}
+
+.radio-group { display: flex; flex-wrap: wrap; gap: 8px; }
+.radio-option {
+  display: flex; align-items: center; gap: 6px;
+  cursor: pointer; padding: 5px 10px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  transition: all .15s;
+}
+.radio-option:hover { border-color: var(--border2); }
+.radio-option input { accent-color: var(--accent); }
+.radio-option span { font-family: var(--mono); font-size: 11px; color: var(--text2); }
+.radio-option:has(input:checked) {
+  border-color: var(--accent);
+  background: rgba(0,180,216,.06);
+}
+.radio-option:has(input:checked) span { color: var(--accent); }
+
+/* ── Submit Button ────────────────────────────────────────────────────────── */
+.btn-row { display: flex; align-items: center; gap: 10px; margin-top: 14px; }
+.btn {
+  display: inline-flex; align-items: center; gap: 6px;
+  font-family: var(--mono); font-size: 12px; font-weight: 500;
+  border: none; border-radius: var(--radius);
+  cursor: pointer; padding: 8px 16px;
+  transition: all .15s;
+}
+.btn-primary {
+  background: var(--accent); color: #000;
+}
+.btn-primary:hover { background: #29bdd8; }
+.btn-primary:active { background: var(--accent2); }
+.btn-primary:disabled {
+  opacity: .5; cursor: not-allowed;
+}
+.btn-secondary {
+  background: var(--bg3); color: var(--text2);
+  border: 1px solid var(--border);
+}
+.btn-secondary:hover { border-color: var(--border2); color: var(--text); }
+
+.btn-loading::after {
+  content: '';
+  width: 10px; height: 10px;
+  border: 2px solid rgba(0,0,0,.3);
+  border-top-color: #000;
+  border-radius: 50%;
+  animation: spin .6s linear infinite;
+}
+@keyframes spin { to { transform: rotate(360deg); } }
+
+/* ── Response Panel ────────────────────────────────────────────────────────── */
+.response-panel {
+  margin-top: 14px;
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  overflow: hidden;
+  display: none;
+}
+.response-panel.visible { display: block; }
+.response-header {
+  display: flex; align-items: center; gap: 8px;
+  padding: 8px 12px;
+  background: var(--bg2);
+  border-bottom: 1px solid var(--border);
+}
+.response-status {
+  font-family: var(--mono); font-size: 10px; font-weight: 600;
+  padding: 2px 7px; border-radius: 4px;
+}
+.status-success { background: rgba(6,214,160,.12); color: var(--success); }
+.status-error   { background: rgba(239,35,60,.12);  color: var(--error); }
+.response-time { font-family: var(--mono); font-size: 10px; color: var(--text3); margin-left: auto; }
+.response-copy {
+  font-family: var(--mono); font-size: 10px; color: var(--text3);
+  cursor: pointer; padding: 2px 6px; border-radius: 3px;
+  border: 1px solid var(--border);
+  background: none;
+  transition: all .15s;
+}
+.response-copy:hover { color: var(--text); border-color: var(--border2); }
+.response-body {
+  padding: 12px;
+  font-family: var(--mono); font-size: 11.5px; line-height: 1.65;
+  color: var(--text2);
+  overflow-x: auto;
+  max-height: 520px;
+  overflow-y: auto;
+  white-space: pre;
+}
+/* JSON syntax highlighting */
+.json-key    { color: #7dd3fc; }
+.json-string { color: #86efac; }
+.json-number { color: #fca5a5; }
+.json-bool   { color: var(--warn); }
+.json-null   { color: var(--text3); }
+
+/* ── Tabs (for payment source selection) ──────────────────────────────────── */
+.tabs { display: flex; gap: 0; margin-bottom: 12px; border-bottom: 1px solid var(--border); }
+.tab {
+  font-family: var(--mono); font-size: 11px;
+  padding: 6px 14px;
+  cursor: pointer; color: var(--text3);
+  border-bottom: 2px solid transparent;
+  margin-bottom: -1px;
+  transition: all .15s;
+}
+.tab:hover { color: var(--text2); }
+.tab.active { color: var(--accent); border-bottom-color: var(--accent); }
+
+.tab-panel { display: none; }
+.tab-panel.active { display: block; }
+
+/* ── Line items ────────────────────────────────────────────────────────────── */
+.line-item-block {
+  background: var(--bg3);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 12px;
+  margin-top: 8px;
+}
+
+/* ── Welcome screen ────────────────────────────────────────────────────────── */
+.welcome {
+  text-align: center;
+  padding: 80px 20px;
+  max-width: 500px;
+  margin: 0 auto;
+}
+.welcome-icon {
+  width: 64px; height: 64px;
+  background: rgba(0,180,216,.08);
+  border: 1px solid rgba(0,180,216,.2);
+  border-radius: 50%;
+  display: flex; align-items: center; justify-content: center;
+  margin: 0 auto 20px;
+  font-size: 28px;
+}
+.welcome h2 {
+  font-family: var(--mono); font-size: 18px; font-weight: 600;
+  color: var(--text); margin-bottom: 10px;
+}
+.welcome p { font-size: 13px; color: var(--text3); line-height: 1.6; }
+
+/* ── Divider ─────────────────────────────────────────────────────────────── */
+.divider {
+  border: none; border-top: 1px solid var(--border);
+  margin: 16px 0;
+}
+
+/* ── Tooltip ─────────────────────────────────────────────────────────────── */
+.tip {
+  display: inline-flex; align-items: center; justify-content: center;
+  width: 13px; height: 13px; border-radius: 50%;
+  background: var(--bg3); border: 1px solid var(--border2);
+  font-size: 9px; color: var(--text3); cursor: help;
+  position: relative;
+}
+.tip:hover::after {
+  content: attr(data-tip);
+  position: absolute; bottom: 120%; left: 50%; transform: translateX(-50%);
+  background: var(--bg3); border: 1px solid var(--border2);
+  border-radius: 4px; padding: 4px 8px;
+  font-family: var(--sans); font-size: 10px; color: var(--text2);
+  white-space: nowrap; z-index: 99;
+  pointer-events: none;
+}
+
+/* ── Responsive ──────────────────────────────────────────────────────────── */
+@media (max-width: 768px) {
+  .sidebar { transform: translateX(-100%); transition: transform .2s; }
+  .sidebar.open { transform: none; }
+  .main { margin-left: 0; padding: 20px 16px; }
+  .form-grid-2, .form-grid-3 { grid-template-columns: 1fr; }
+  .creds-grid { grid-template-columns: 1fr; }
+}
+</style>
+</head>
+<body>
+
+<!-- ── Header ─────────────────────────────────────────────────────────────── -->
+<header>
+  <div class="logo">
+    <svg width="22" height="22" viewBox="0 0 24 24" fill="none">
+      <rect width="24" height="24" rx="6" fill="rgba(0,180,216,0.15)"/>
+      <path d="M6 7h5c2.5 0 4 1.2 4 3.2 0 2.2-1.6 3.4-4.2 3.4H8.5V17H6V7zm2.5 4.8h2.2c1.1 0 1.7-.5 1.7-1.5S11.8 9 10.6 9H8.5v2.8z" fill="#00b4d8"/>
+      <path d="M16 10h2.2l1.8 4.5 1.8-4.5H24v7h-1.8v-4.6L20.2 17h-1.2l-2-4.6V17H15v-7h1z" fill="#00b4d8" opacity=".7"/>
+    </svg>
+    Braintree
+    <span class="logo-sep">/</span>
+    Server SDK Demo
+  </div>
+  <span class="header-badge">PHP SDK</span>
+  <div class="header-spacer"></div>
+  <div class="env-indicator">
+    <div class="env-dot"></div>
+    <span id="envLabel">SANDBOX</span>
+  </div>
+</header>
+
+<!-- ── Layout ─────────────────────────────────────────────────────────────── -->
+<div class="layout">
+
+  <!-- ── Sidebar ─────────────────────────────────────────────────────────── -->
+  <nav class="sidebar" id="sidebar">
+
+    <div class="sidebar-group">
+      <div class="sidebar-group-label">Client Token</div>
+      <div class="sidebar-item" onclick="showSection('clientToken','clientToken.generate')">
+        <span class="sidebar-method">GEN</span> Generate
+      </div>
+    </div>
+
+    <div class="sidebar-group">
+      <div class="sidebar-group-label">Customer</div>
+      <div class="sidebar-item" onclick="showSection('customer','customer.create')"><span class="sidebar-method">POST</span> Create</div>
+      <div class="sidebar-item" onclick="showSection('customer','customer.find')"><span class="sidebar-method">GET</span> Find</div>
+      <div class="sidebar-item" onclick="showSection('customer','customer.update')"><span class="sidebar-method">PUT</span> Update</div>
+      <div class="sidebar-item" onclick="showSection('customer','customer.delete')"><span class="sidebar-method">DEL</span> Delete</div>
+      <div class="sidebar-item" onclick="showSection('customer','customer.search')"><span class="sidebar-method">SRC</span> Search</div>
+    </div>
+
+    <div class="sidebar-group">
+      <div class="sidebar-group-label">Credit Card</div>
+      <div class="sidebar-item" onclick="showSection('creditCard','creditCard.create')"><span class="sidebar-method">POST</span> Create</div>
+      <div class="sidebar-item" onclick="showSection('creditCard','creditCard.find')"><span class="sidebar-method">GET</span> Find</div>
+      <div class="sidebar-item" onclick="showSection('creditCard','creditCard.update')"><span class="sidebar-method">PUT</span> Update</div>
+      <div class="sidebar-item" onclick="showSection('creditCard','creditCard.delete')"><span class="sidebar-method">DEL</span> Delete</div>
+    </div>
+
+    <div class="sidebar-group">
+      <div class="sidebar-group-label">Payment Method</div>
+      <div class="sidebar-item" onclick="showSection('paymentMethod','paymentMethod.create')"><span class="sidebar-method">POST</span> Create</div>
+      <div class="sidebar-item" onclick="showSection('paymentMethod','paymentMethod.find')"><span class="sidebar-method">GET</span> Find</div>
+      <div class="sidebar-item" onclick="showSection('paymentMethod','paymentMethod.update')"><span class="sidebar-method">PUT</span> Update</div>
+      <div class="sidebar-item" onclick="showSection('paymentMethod','paymentMethod.delete')"><span class="sidebar-method">DEL</span> Delete</div>
+      <div class="sidebar-item" onclick="showSection('paymentMethod','paymentMethod.grant')"><span class="sidebar-method">GNT</span> Grant</div>
+      <div class="sidebar-item" onclick="showSection('paymentMethod','paymentMethod.revoke')"><span class="sidebar-method">REV</span> Revoke</div>
+    </div>
+
+    <div class="sidebar-group">
+      <div class="sidebar-group-label">Transaction</div>
+      <div class="sidebar-item" onclick="showSection('transaction','transaction.sale')"><span class="sidebar-method">POST</span> Sale</div>
+      <div class="sidebar-item" onclick="showSection('transaction','transaction.find')"><span class="sidebar-method">GET</span> Find</div>
+      <div class="sidebar-item" onclick="showSection('transaction','transaction.refund')"><span class="sidebar-method">POST</span> Refund</div>
+      <div class="sidebar-item" onclick="showSection('transaction','transaction.submitForSettlement')"><span class="sidebar-method">POST</span> Submit for Settlement</div>
+      <div class="sidebar-item" onclick="showSection('transaction','transaction.submitForPartialSettlement')"><span class="sidebar-method">POST</span> Partial Settlement</div>
+      <div class="sidebar-item" onclick="showSection('transaction','transaction.adjustAuthorization')"><span class="sidebar-method">PUT</span> Adjust Authorization</div>
+      <div class="sidebar-item" onclick="showSection('transaction','transaction.search')"><span class="sidebar-method">SRC</span> Search</div>
+    </div>
+
+    <div class="sidebar-group">
+      <div class="sidebar-group-label">Subscription</div>
+      <div class="sidebar-item" onclick="showSection('subscription','subscription.create')"><span class="sidebar-method">POST</span> Create</div>
+      <div class="sidebar-item" onclick="showSection('subscription','subscription.find')"><span class="sidebar-method">GET</span> Find</div>
+      <div class="sidebar-item" onclick="showSection('subscription','subscription.update')"><span class="sidebar-method">PUT</span> Update</div>
+      <div class="sidebar-item" onclick="showSection('subscription','subscription.cancel')"><span class="sidebar-method">DEL</span> Cancel</div>
+      <div class="sidebar-item" onclick="showSection('subscription','subscription.retryCharge')"><span class="sidebar-method">POST</span> Retry Charge</div>
+      <div class="sidebar-item" onclick="showSection('subscription','subscription.search')"><span class="sidebar-method">SRC</span> Search</div>
+    </div>
+
+    <div class="sidebar-group">
+      <div class="sidebar-group-label">Plan</div>
+      <div class="sidebar-item" onclick="showSection('plan','plan.all')"><span class="sidebar-method">GET</span> All</div>
+      <div class="sidebar-item" onclick="showSection('plan','plan.create')"><span class="sidebar-method">POST</span> Create</div>
+      <div class="sidebar-item" onclick="showSection('plan','plan.find')"><span class="sidebar-method">GET</span> Find</div>
+      <div class="sidebar-item" onclick="showSection('plan','plan.update')"><span class="sidebar-method">PUT</span> Update</div>
+    </div>
+
+  </nav>
+
+  <!-- ── Main ──────────────────────────────────────────────────────────── -->
+  <main class="main">
+
+    <!-- Credentials Panel -->
+    <div class="creds-panel">
+      <div class="creds-toggle" id="credsToggle" onclick="toggleCreds()">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0110 0v4"/></svg>
+        API Credentials
+        <span style="font-size:10px;color:var(--text3);margin-left:8px;">(using sandbox defaults)</span>
+        <svg class="chevron" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 9l6 6 6-6"/></svg>
+      </div>
+      <div class="creds-body" id="credsBody">
+        <p class="creds-note"><strong>Note:</strong> Leave fields empty to use the built-in sandbox credentials. Only fill these in to override with your own keys.</p>
+        <div class="creds-grid">
+          <div class="field">
+            <label>Environment</label>
+            <select id="cred_env">
+              <option value="">— default (sandbox) —</option>
+              <option value="sandbox">sandbox</option>
+              <option value="production">production</option>
+            </select>
+          </div>
+          <div class="field">
+            <label>Merchant ID</label>
+            <input type="text" id="cred_merchantId" placeholder="your merchant ID">
+          </div>
+          <div class="field">
+            <label>Public Key</label>
+            <input type="text" id="cred_publicKey" placeholder="your public key">
+          </div>
+          <div class="field">
+            <label>Private Key</label>
+            <input type="password" id="cred_privateKey" placeholder="your private key">
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Welcome -->
+    <div id="section-welcome" class="api-section active">
+      <div class="welcome">
+        <div class="welcome-icon">⚡</div>
+        <h2>Braintree Server SDK Demo</h2>
+        <p>Select an API method from the sidebar to get started. All requests run against the <strong style="color:var(--warn)">Sandbox</strong> environment by default. Enter your own credentials above to override.</p>
+      </div>
+    </div>
+
+    <!-- ══════════════════════════════════════════════════════════════════ -->
+    <!-- CLIENT TOKEN                                                        -->
+    <!-- ══════════════════════════════════════════════════════════════════ -->
+    <div id="section-clientToken" class="api-section">
+      <div class="section-header">
+        <div class="section-title">Client Token</div>
+        <a class="doc-link" href="https://developer.paypal.com/braintree/docs/reference/request/client-token/generate/php" target="_blank">Docs ↗</a>
+      </div>
+      <p class="section-subtitle">Client tokens are used to initialize the Braintree client SDK on the front-end.</p>
+
+      <div class="api-card" id="card-clientToken.generate">
+        <div class="api-card-header open" onclick="toggleCard('clientToken.generate')">
+          <span class="api-card-method method-post">GEN</span>
+          <span class="api-card-name">generate()</span>
+          <span class="api-card-desc">Generate a client token</span>
+          <svg class="api-card-chevron" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 9l6 6 6-6"/></svg>
+        </div>
+        <div class="api-card-body open" id="body-clientToken.generate">
+          <div class="form-grid">
+            <div class="field">
+              <label>Customer ID <span class="tip" data-tip="Generates a token tied to an existing customer">?</span></label>
+              <input type="text" id="ct_customerId" placeholder="optional — vault customer ID">
+            </div>
+            <div class="field">
+              <label>Merchant Account ID</label>
+              <input type="text" id="ct_merchantAccountId" placeholder="optional">
+            </div>
+            <div class="field">
+              <label>Version</label>
+              <select id="ct_version">
+                <option value="">— default (3) —</option>
+                <option value="2">2</option>
+                <option value="3">3</option>
+              </select>
+            </div>
+          </div>
+          <div class="btn-row">
+            <button class="btn btn-primary" onclick="callAPI('clientToken.generate')">▶ Execute</button>
+          </div>
+          <div class="response-panel" id="resp-clientToken.generate"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ══════════════════════════════════════════════════════════════════ -->
+    <!-- CUSTOMER                                                            -->
+    <!-- ══════════════════════════════════════════════════════════════════ -->
+    <div id="section-customer" class="api-section">
+      <div class="section-header">
+        <div class="section-title">Customer</div>
+        <a class="doc-link" href="https://developer.paypal.com/braintree/docs/reference/request/customer/create/php" target="_blank">Docs ↗</a>
+      </div>
+      <p class="section-subtitle">Create and manage customers in the Braintree Vault.</p>
+
+      <!-- Create -->
+      <div class="api-card" id="card-customer.create">
+        <div class="api-card-header open" onclick="toggleCard('customer.create')">
+          <span class="api-card-method method-post">POST</span>
+          <span class="api-card-name">customer.create()</span>
+          <span class="api-card-desc">Create a new customer</span>
+          <svg class="api-card-chevron" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 9l6 6 6-6"/></svg>
+        </div>
+        <div class="api-card-body open" id="body-customer.create">
+          <div class="form-grid">
+            <div class="field">
+              <label>Customer ID <span class="tip" data-tip="Custom ID or leave blank to auto-generate">?</span></label>
+              <input type="text" id="cust_create_id" placeholder="optional — auto-generated">
+            </div>
+            <div class="field">
+              <label>First Name</label>
+              <input type="text" id="cust_create_firstName" placeholder="Drew" value="Drew">
+            </div>
+            <div class="field">
+              <label>Last Name</label>
+              <input type="text" id="cust_create_lastName" placeholder="Smith" value="Smith">
+            </div>
+            <div class="field">
+              <label>Email</label>
+              <input type="email" id="cust_create_email" placeholder="drew@example.com" value="drew@example.com">
+            </div>
+            <div class="field">
+              <label>Phone</label>
+              <input type="text" id="cust_create_phone" placeholder="312-555-1234">
+            </div>
+            <div class="field">
+              <label>Company</label>
+              <input type="text" id="cust_create_company" placeholder="Acme Corp">
+            </div>
+            <div class="field">
+              <label>Website</label>
+              <input type="text" id="cust_create_website" placeholder="https://example.com">
+            </div>
+            <div class="field">
+              <label>Fax</label>
+              <input type="text" id="cust_create_fax" placeholder="optional">
+            </div>
+          </div>
+          <div class="btn-row">
+            <button class="btn btn-primary" onclick="callAPI('customer.create')">▶ Execute</button>
+            <button class="btn btn-secondary" onclick="resetForm('customer.create')">Reset</button>
+          </div>
+          <div class="response-panel" id="resp-customer.create"></div>
+        </div>
+      </div>
+
+      <!-- Find -->
+      <div class="api-card" id="card-customer.find">
+        <div class="api-card-header" onclick="toggleCard('customer.find')">
+          <span class="api-card-method method-get">GET</span>
+          <span class="api-card-name">customer.find()</span>
+          <span class="api-card-desc">Retrieve a customer by ID</span>
+          <svg class="api-card-chevron" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 9l6 6 6-6"/></svg>
+        </div>
+        <div class="api-card-body" id="body-customer.find">
+          <div class="form-grid">
+            <div class="field">
+              <label>Customer ID <span class="req">*</span></label>
+              <input type="text" id="cust_find_customerId" placeholder="e.g. customer_abc123">
+            </div>
+          </div>
+          <div class="btn-row">
+            <button class="btn btn-primary" onclick="callAPI('customer.find')">▶ Execute</button>
+          </div>
+          <div class="response-panel" id="resp-customer.find"></div>
+        </div>
+      </div>
+
+      <!-- Update -->
+      <div class="api-card" id="card-customer.update">
+        <div class="api-card-header" onclick="toggleCard('customer.update')">
+          <span class="api-card-method method-put">PUT</span>
+          <span class="api-card-name">customer.update()</span>
+          <span class="api-card-desc">Update an existing customer</span>
+          <svg class="api-card-chevron" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 9l6 6 6-6"/></svg>
+        </div>
+        <div class="api-card-body" id="body-customer.update">
+          <div class="form-grid">
+            <div class="field">
+              <label>Customer ID <span class="req">*</span></label>
+              <input type="text" id="cust_update_customerId" placeholder="existing customer ID">
+            </div>
+            <div class="field">
+              <label>First Name</label>
+              <input type="text" id="cust_update_firstName" placeholder="Drew">
+            </div>
+            <div class="field">
+              <label>Last Name</label>
+              <input type="text" id="cust_update_lastName" placeholder="Smith">
+            </div>
+            <div class="field">
+              <label>Email</label>
+              <input type="email" id="cust_update_email" placeholder="newemail@example.com">
+            </div>
+            <div class="field">
+              <label>Phone</label>
+              <input type="text" id="cust_update_phone" placeholder="new phone">
+            </div>
+            <div class="field">
+              <label>Company</label>
+              <input type="text" id="cust_update_company" placeholder="new company">
+            </div>
+            <div class="field">
+              <label>Website</label>
+              <input type="text" id="cust_update_website" placeholder="new website">
+            </div>
+          </div>
+          <div class="btn-row">
+            <button class="btn btn-primary" onclick="callAPI('customer.update')">▶ Execute</button>
+          </div>
+          <div class="response-panel" id="resp-customer.update"></div>
+        </div>
+      </div>
+
+      <!-- Delete -->
+      <div class="api-card" id="card-customer.delete">
+        <div class="api-card-header" onclick="toggleCard('customer.delete')">
+          <span class="api-card-method method-del">DEL</span>
+          <span class="api-card-name">customer.delete()</span>
+          <span class="api-card-desc">Delete a customer and their vault data</span>
+          <svg class="api-card-chevron" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 9l6 6 6-6"/></svg>
+        </div>
+        <div class="api-card-body" id="body-customer.delete">
+          <div class="form-grid">
+            <div class="field">
+              <label>Customer ID <span class="req">*</span></label>
+              <input type="text" id="cust_delete_customerId" placeholder="existing customer ID">
+            </div>
+          </div>
+          <div class="btn-row">
+            <button class="btn btn-primary" onclick="callAPI('customer.delete')">▶ Execute</button>
+          </div>
+          <div class="response-panel" id="resp-customer.delete"></div>
+        </div>
+      </div>
+
+      <!-- Search -->
+      <div class="api-card" id="card-customer.search">
+        <div class="api-card-header" onclick="toggleCard('customer.search')">
+          <span class="api-card-method method-get">SRC</span>
+          <span class="api-card-name">customer.search()</span>
+          <span class="api-card-desc">Search customers (returns up to 25)</span>
+          <svg class="api-card-chevron" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 9l6 6 6-6"/></svg>
+        </div>
+        <div class="api-card-body" id="body-customer.search">
+          <p style="font-size:11px;color:var(--text3);margin-bottom:10px;">Fill in one or more filters. All specified filters are applied together (AND logic).</p>
+          <div class="form-grid">
+            <div class="field">
+              <label>Customer ID</label>
+              <input type="text" id="cust_search_id" placeholder="exact match">
+            </div>
+            <div class="field">
+              <label>Email</label>
+              <input type="email" id="cust_search_email" placeholder="exact match">
+            </div>
+            <div class="field">
+              <label>First Name</label>
+              <input type="text" id="cust_search_firstName" placeholder="exact match">
+            </div>
+            <div class="field">
+              <label>Last Name</label>
+              <input type="text" id="cust_search_lastName" placeholder="exact match">
+            </div>
+            <div class="field">
+              <label>Company</label>
+              <input type="text" id="cust_search_company" placeholder="exact match">
+            </div>
+            <div class="field">
+              <label>Phone</label>
+              <input type="text" id="cust_search_phone" placeholder="exact match">
+            </div>
+          </div>
+          <div class="btn-row">
+            <button class="btn btn-primary" onclick="callAPI('customer.search')">▶ Execute</button>
+          </div>
+          <div class="response-panel" id="resp-customer.search"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ══════════════════════════════════════════════════════════════════ -->
+    <!-- CREDIT CARD                                                         -->
+    <!-- ══════════════════════════════════════════════════════════════════ -->
+    <div id="section-creditCard" class="api-section">
+      <div class="section-header">
+        <div class="section-title">Credit Card</div>
+        <a class="doc-link" href="https://developer.paypal.com/braintree/docs/reference/request/credit-card/create/php" target="_blank">Docs ↗</a>
+      </div>
+      <p class="section-subtitle">Vault raw credit card data directly (requires PCI SAQ D). Using a payment method nonce is recommended for most integrations.</p>
+
+      <!-- Create -->
+      <div class="api-card" id="card-creditCard.create">
+        <div class="api-card-header open" onclick="toggleCard('creditCard.create')">
+          <span class="api-card-method method-post">POST</span>
+          <span class="api-card-name">creditCard.create()</span>
+          <span class="api-card-desc">Vault a credit card for a customer</span>
+          <svg class="api-card-chevron" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 9l6 6 6-6"/></svg>
+        </div>
+        <div class="api-card-body open" id="body-creditCard.create">
+          <div class="form-grid">
+            <div class="field">
+              <label>Customer ID <span class="req">*</span></label>
+              <input type="text" id="cc_create_customerId" placeholder="vault customer ID">
+            </div>
+            <div class="field">
+              <label>Card Number <span class="req">*</span></label>
+              <input type="text" id="cc_create_number" placeholder="4111111111111111" value="4111111111111111" maxlength="19">
+            </div>
+            <div class="field">
+              <label>Expiration Date <span class="req">*</span></label>
+              <input type="text" id="cc_create_expirationDate" placeholder="12/2026" value="12/2026" maxlength="7">
+            </div>
+            <div class="field">
+              <label>CVV</label>
+              <input type="text" id="cc_create_cvv" placeholder="123" value="123" maxlength="4">
+            </div>
+            <div class="field">
+              <label>Cardholder Name</label>
+              <input type="text" id="cc_create_cardholderName" placeholder="Drew Smith">
+            </div>
+            <div class="field">
+              <label>Token <span class="tip" data-tip="Custom token; auto-generated if blank">?</span></label>
+              <input type="text" id="cc_create_token" placeholder="optional custom token">
+            </div>
+          </div>
+          <div class="form-section">
+            <div class="form-section-title">Options</div>
+            <div style="display:flex;flex-wrap:wrap;gap:12px;">
+              <label class="checkbox-row"><input type="checkbox" id="cc_create_verifyCard"><span>Verify Card</span></label>
+              <label class="checkbox-row"><input type="checkbox" id="cc_create_makeDefault"><span>Make Default</span></label>
+              <label class="checkbox-row"><input type="checkbox" id="cc_create_failOnDuplicate"><span>Fail on Duplicate</span></label>
+            </div>
+          </div>
+          <div class="btn-row">
+            <button class="btn btn-primary" onclick="callAPI('creditCard.create')">▶ Execute</button>
+          </div>
+          <div class="response-panel" id="resp-creditCard.create"></div>
+        </div>
+      </div>
+
+      <!-- Find -->
+      <div class="api-card" id="card-creditCard.find">
+        <div class="api-card-header" onclick="toggleCard('creditCard.find')">
+          <span class="api-card-method method-get">GET</span>
+          <span class="api-card-name">creditCard.find()</span>
+          <span class="api-card-desc">Find a credit card by token</span>
+          <svg class="api-card-chevron" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 9l6 6 6-6"/></svg>
+        </div>
+        <div class="api-card-body" id="body-creditCard.find">
+          <div class="form-grid">
+            <div class="field">
+              <label>Token <span class="req">*</span></label>
+              <input type="text" id="cc_find_token" placeholder="payment method token">
+            </div>
+          </div>
+          <div class="btn-row">
+            <button class="btn btn-primary" onclick="callAPI('creditCard.find')">▶ Execute</button>
+          </div>
+          <div class="response-panel" id="resp-creditCard.find"></div>
+        </div>
+      </div>
+
+      <!-- Update -->
+      <div class="api-card" id="card-creditCard.update">
+        <div class="api-card-header" onclick="toggleCard('creditCard.update')">
+          <span class="api-card-method method-put">PUT</span>
+          <span class="api-card-name">creditCard.update()</span>
+          <span class="api-card-desc">Update a vaulted credit card</span>
+          <svg class="api-card-chevron" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 9l6 6 6-6"/></svg>
+        </div>
+        <div class="api-card-body" id="body-creditCard.update">
+          <div class="form-grid">
+            <div class="field">
+              <label>Token <span class="req">*</span></label>
+              <input type="text" id="cc_update_token" placeholder="existing token">
+            </div>
+            <div class="field">
+              <label>Expiration Date</label>
+              <input type="text" id="cc_update_expirationDate" placeholder="MM/YYYY">
+            </div>
+            <div class="field">
+              <label>Cardholder Name</label>
+              <input type="text" id="cc_update_cardholderName" placeholder="updated name">
+            </div>
+            <div class="field">
+              <label>CVV</label>
+              <input type="text" id="cc_update_cvv" placeholder="re-verify CVV">
+            </div>
+          </div>
+          <div class="form-section">
+            <div class="form-section-title">Options</div>
+            <div style="display:flex;flex-wrap:wrap;gap:12px;">
+              <label class="checkbox-row"><input type="checkbox" id="cc_update_verifyCard"><span>Verify Card</span></label>
+              <label class="checkbox-row"><input type="checkbox" id="cc_update_makeDefault"><span>Make Default</span></label>
+            </div>
+          </div>
+          <div class="btn-row">
+            <button class="btn btn-primary" onclick="callAPI('creditCard.update')">▶ Execute</button>
+          </div>
+          <div class="response-panel" id="resp-creditCard.update"></div>
+        </div>
+      </div>
+
+      <!-- Delete -->
+      <div class="api-card" id="card-creditCard.delete">
+        <div class="api-card-header" onclick="toggleCard('creditCard.delete')">
+          <span class="api-card-method method-del">DEL</span>
+          <span class="api-card-name">creditCard.delete()</span>
+          <span class="api-card-desc">Delete a vaulted credit card</span>
+          <svg class="api-card-chevron" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 9l6 6 6-6"/></svg>
+        </div>
+        <div class="api-card-body" id="body-creditCard.delete">
+          <div class="form-grid">
+            <div class="field">
+              <label>Token <span class="req">*</span></label>
+              <input type="text" id="cc_delete_token" placeholder="payment method token">
+            </div>
+          </div>
+          <div class="btn-row">
+            <button class="btn btn-primary" onclick="callAPI('creditCard.delete')">▶ Execute</button>
+          </div>
+          <div class="response-panel" id="resp-creditCard.delete"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ══════════════════════════════════════════════════════════════════ -->
+    <!-- PAYMENT METHOD                                                      -->
+    <!-- ══════════════════════════════════════════════════════════════════ -->
+    <div id="section-paymentMethod" class="api-section">
+      <div class="section-header">
+        <div class="section-title">Payment Method</div>
+        <a class="doc-link" href="https://developer.paypal.com/braintree/docs/reference/request/payment-method/create/php" target="_blank">Docs ↗</a>
+      </div>
+      <p class="section-subtitle">Generic payment method vault operations — works with any payment type (cards, PayPal, etc.)</p>
+
+      <!-- Create -->
+      <div class="api-card" id="card-paymentMethod.create">
+        <div class="api-card-header open" onclick="toggleCard('paymentMethod.create')">
+          <span class="api-card-method method-post">POST</span>
+          <span class="api-card-name">paymentMethod.create()</span>
+          <span class="api-card-desc">Vault a payment method nonce</span>
+          <svg class="api-card-chevron" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 9l6 6 6-6"/></svg>
+        </div>
+        <div class="api-card-body open" id="body-paymentMethod.create">
+          <div class="form-grid">
+            <div class="field">
+              <label>Customer ID <span class="req">*</span></label>
+              <input type="text" id="pm_create_customerId" placeholder="existing vault customer ID">
+            </div>
+            <div class="field">
+              <label>Payment Method Nonce <span class="req">*</span></label>
+              <input type="text" id="pm_create_paymentMethodNonce" placeholder="fake-valid-nonce" value="fake-valid-nonce">
+            </div>
+            <div class="field">
+              <label>Token <span class="tip" data-tip="Custom token; auto-generated if blank">?</span></label>
+              <input type="text" id="pm_create_token" placeholder="optional custom token">
+            </div>
+          </div>
+          <div class="form-section">
+            <div class="form-section-title">Options</div>
+            <div style="display:flex;flex-wrap:wrap;gap:12px;">
+              <label class="checkbox-row"><input type="checkbox" id="pm_create_makeDefault"><span>Make Default</span></label>
+              <label class="checkbox-row"><input type="checkbox" id="pm_create_verifyCard"><span>Verify Card</span></label>
+              <label class="checkbox-row"><input type="checkbox" id="pm_create_failOnDuplicate"><span>Fail on Duplicate</span></label>
+            </div>
+          </div>
+          <div class="btn-row">
+            <button class="btn btn-primary" onclick="callAPI('paymentMethod.create')">▶ Execute</button>
+          </div>
+          <div class="response-panel" id="resp-paymentMethod.create"></div>
+        </div>
+      </div>
+
+      <!-- Find -->
+      <div class="api-card" id="card-paymentMethod.find">
+        <div class="api-card-header" onclick="toggleCard('paymentMethod.find')">
+          <span class="api-card-method method-get">GET</span>
+          <span class="api-card-name">paymentMethod.find()</span>
+          <span class="api-card-desc">Find a payment method by token</span>
+          <svg class="api-card-chevron" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 9l6 6 6-6"/></svg>
+        </div>
+        <div class="api-card-body" id="body-paymentMethod.find">
+          <div class="form-grid">
+            <div class="field">
+              <label>Token <span class="req">*</span></label>
+              <input type="text" id="pm_find_token" placeholder="payment method token">
+            </div>
+          </div>
+          <div class="btn-row">
+            <button class="btn btn-primary" onclick="callAPI('paymentMethod.find')">▶ Execute</button>
+          </div>
+          <div class="response-panel" id="resp-paymentMethod.find"></div>
+        </div>
+      </div>
+
+      <!-- Update -->
+      <div class="api-card" id="card-paymentMethod.update">
+        <div class="api-card-header" onclick="toggleCard('paymentMethod.update')">
+          <span class="api-card-method method-put">PUT</span>
+          <span class="api-card-name">paymentMethod.update()</span>
+          <span class="api-card-desc">Update a vaulted payment method</span>
+          <svg class="api-card-chevron" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 9l6 6 6-6"/></svg>
+        </div>
+        <div class="api-card-body" id="body-paymentMethod.update">
+          <div class="form-grid">
+            <div class="field">
+              <label>Token <span class="req">*</span></label>
+              <input type="text" id="pm_update_token" placeholder="existing token">
+            </div>
+            <div class="field">
+              <label>Cardholder Name</label>
+              <input type="text" id="pm_update_cardholderName" placeholder="updated name">
+            </div>
+            <div class="field">
+              <label>Expiration Date</label>
+              <input type="text" id="pm_update_expirationDate" placeholder="MM/YYYY">
+            </div>
+            <div class="field">
+              <label>New Nonce <span class="tip" data-tip="Replace the payment method with a new nonce">?</span></label>
+              <input type="text" id="pm_update_paymentMethodNonce" placeholder="optional new nonce">
+            </div>
+          </div>
+          <div class="form-section">
+            <div class="form-section-title">Options</div>
+            <div style="display:flex;flex-wrap:wrap;gap:12px;">
+              <label class="checkbox-row"><input type="checkbox" id="pm_update_makeDefault"><span>Make Default</span></label>
+              <label class="checkbox-row"><input type="checkbox" id="pm_update_verifyCard"><span>Verify Card</span></label>
+            </div>
+          </div>
+          <div class="btn-row">
+            <button class="btn btn-primary" onclick="callAPI('paymentMethod.update')">▶ Execute</button>
+          </div>
+          <div class="response-panel" id="resp-paymentMethod.update"></div>
+        </div>
+      </div>
+
+      <!-- Delete -->
+      <div class="api-card" id="card-paymentMethod.delete">
+        <div class="api-card-header" onclick="toggleCard('paymentMethod.delete')">
+          <span class="api-card-method method-del">DEL</span>
+          <span class="api-card-name">paymentMethod.delete()</span>
+          <span class="api-card-desc">Delete a payment method from the Vault</span>
+          <svg class="api-card-chevron" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 9l6 6 6-6"/></svg>
+        </div>
+        <div class="api-card-body" id="body-paymentMethod.delete">
+          <div class="form-grid">
+            <div class="field">
+              <label>Token <span class="req">*</span></label>
+              <input type="text" id="pm_delete_token" placeholder="payment method token">
+            </div>
+          </div>
+          <div style="margin-top:10px;">
+            <label class="checkbox-row"><input type="checkbox" id="pm_delete_revokeAllGrants"><span>Revoke all grants on delete</span></label>
+          </div>
+          <div class="btn-row">
+            <button class="btn btn-primary" onclick="callAPI('paymentMethod.delete')">▶ Execute</button>
+          </div>
+          <div class="response-panel" id="resp-paymentMethod.delete"></div>
+        </div>
+      </div>
+
+      <!-- Grant -->
+      <div class="api-card" id="card-paymentMethod.grant">
+        <div class="api-card-header" onclick="toggleCard('paymentMethod.grant')">
+          <span class="api-card-method method-post">GNT</span>
+          <span class="api-card-name">paymentMethod.grant()</span>
+          <span class="api-card-desc">Grant access to a vaulted payment method</span>
+          <svg class="api-card-chevron" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 9l6 6 6-6"/></svg>
+        </div>
+        <div class="api-card-body" id="body-paymentMethod.grant">
+          <div class="form-grid">
+            <div class="field">
+              <label>Token <span class="req">*</span></label>
+              <input type="text" id="pm_grant_token" placeholder="payment method token">
+            </div>
+          </div>
+          <div style="margin-top:10px;display:flex;flex-wrap:wrap;gap:12px;">
+            <label class="checkbox-row"><input type="checkbox" id="pm_grant_allowVaulting"><span>Allow Vaulting</span></label>
+            <label class="checkbox-row"><input type="checkbox" id="pm_grant_includeBillingPostalCode"><span>Include Billing Postal Code</span></label>
+          </div>
+          <div class="btn-row">
+            <button class="btn btn-primary" onclick="callAPI('paymentMethod.grant')">▶ Execute</button>
+          </div>
+          <div class="response-panel" id="resp-paymentMethod.grant"></div>
+        </div>
+      </div>
+
+      <!-- Revoke -->
+      <div class="api-card" id="card-paymentMethod.revoke">
+        <div class="api-card-header" onclick="toggleCard('paymentMethod.revoke')">
+          <span class="api-card-method method-del">REV</span>
+          <span class="api-card-name">paymentMethod.revoke()</span>
+          <span class="api-card-desc">Revoke a previously granted payment method</span>
+          <svg class="api-card-chevron" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 9l6 6 6-6"/></svg>
+        </div>
+        <div class="api-card-body" id="body-paymentMethod.revoke">
+          <div class="form-grid">
+            <div class="field">
+              <label>Token <span class="req">*</span></label>
+              <input type="text" id="pm_revoke_token" placeholder="payment method token">
+            </div>
+          </div>
+          <div class="btn-row">
+            <button class="btn btn-primary" onclick="callAPI('paymentMethod.revoke')">▶ Execute</button>
+          </div>
+          <div class="response-panel" id="resp-paymentMethod.revoke"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ══════════════════════════════════════════════════════════════════ -->
+    <!-- TRANSACTION                                                         -->
+    <!-- ══════════════════════════════════════════════════════════════════ -->
+    <div id="section-transaction" class="api-section">
+      <div class="section-header">
+        <div class="section-title">Transaction</div>
+        <a class="doc-link" href="https://developer.paypal.com/braintree/docs/reference/request/transaction/sale/php" target="_blank">Docs ↗</a>
+      </div>
+      <p class="section-subtitle">Create and manage payment transactions.</p>
+
+      <!-- Sale -->
+      <div class="api-card" id="card-transaction.sale">
+        <div class="api-card-header open" onclick="toggleCard('transaction.sale')">
+          <span class="api-card-method method-post">POST</span>
+          <span class="api-card-name">transaction.sale()</span>
+          <span class="api-card-desc">Create a new transaction</span>
+          <svg class="api-card-chevron" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 9l6 6 6-6"/></svg>
+        </div>
+        <div class="api-card-body open" id="body-transaction.sale">
+
+          <!-- Payment Source Tabs -->
+          <div class="tabs">
+            <div class="tab active" onclick="switchTab('txn-source','tab-nonce',this)">Payment Nonce</div>
+            <div class="tab" onclick="switchTab('txn-source','tab-token',this)">Payment Token</div>
+            <div class="tab" onclick="switchTab('txn-source','tab-custid',this)">Customer ID</div>
+          </div>
+          <div id="txn-source-tab-nonce" class="tab-panel active">
+            <div class="form-grid">
+              <div class="field form-full">
+                <label>Payment Method Nonce <span class="req">*</span> <span class="tip" data-tip="Paste a real nonce from your client integration, or use a sandbox test nonce">?</span></label>
+                <input type="text" id="txn_sale_paymentMethodNonce" placeholder="fake-valid-nonce" value="fake-valid-nonce">
+              </div>
+            </div>
+          </div>
+          <div id="txn-source-tab-token" class="tab-panel">
+            <div class="form-grid">
+              <div class="field form-full">
+                <label>Payment Method Token <span class="req">*</span></label>
+                <input type="text" id="txn_sale_paymentMethodToken" placeholder="existing vault token">
+              </div>
+            </div>
+          </div>
+          <div id="txn-source-tab-custid" class="tab-panel">
+            <div class="form-grid">
+              <div class="field form-full">
+                <label>Customer ID <span class="req">*</span> <span class="tip" data-tip="Uses the customer's default payment method">?</span></label>
+                <input type="text" id="txn_sale_customerId" placeholder="existing vault customer ID">
+              </div>
+            </div>
+          </div>
+
+          <!-- Core Fields -->
+          <div style="margin-top:12px;" class="form-grid">
+            <div class="field">
+              <label>Amount <span class="req">*</span></label>
+              <input type="text" id="txn_sale_amount" placeholder="10.00" value="10.00">
+            </div>
+            <div class="field">
+              <label>Order ID</label>
+              <input type="text" id="txn_sale_orderId" placeholder="order-001">
+            </div>
+            <div class="field">
+              <label>Merchant Account ID</label>
+              <input type="text" id="txn_sale_merchantAccountId" placeholder="optional">
+            </div>
+            <div class="field">
+              <label>Purchase Order #</label>
+              <input type="text" id="txn_sale_purchaseOrderNumber" placeholder="PO-12345">
+            </div>
+            <div class="field">
+              <label>Tax Amount <span class="badge">L2</span></label>
+              <input type="text" id="txn_sale_taxAmount" placeholder="0.00">
+            </div>
+            <div class="field">
+              <label>Shipping Amount <span class="badge">L3</span></label>
+              <input type="text" id="txn_sale_shippingAmount" placeholder="0.00">
+            </div>
+            <div class="field">
+              <label>Device Data <span class="tip" data-tip="Collected from Braintree client SDK for fraud analysis">?</span></label>
+              <input type="text" id="txn_sale_deviceData" placeholder="optional device data string">
+            </div>
+            <div class="field">
+              <label>Channel <span class="tip" data-tip="For partners & shopping carts only">?</span></label>
+              <input type="text" id="txn_sale_channel" placeholder="optional partner channel">
+            </div>
+          </div>
+
+          <!-- Options -->
+          <div class="form-section">
+            <div class="form-section-title">Options</div>
+            <div style="display:flex;flex-wrap:wrap;gap:12px;">
+              <label class="checkbox-row"><input type="checkbox" id="txn_sale_submitForSettlement" checked><span>Submit for Settlement</span></label>
+              <label class="checkbox-row"><input type="checkbox" id="txn_sale_storeInVault"><span>Store in Vault</span></label>
+              <label class="checkbox-row"><input type="checkbox" id="txn_sale_storeInVaultOnSuccess"><span>Store in Vault on Success</span></label>
+              <label class="checkbox-row"><input type="checkbox" id="txn_sale_addBillingAddressToPaymentMethod"><span>Add Billing Address to PM</span></label>
+            </div>
+          </div>
+
+          <!-- Customer block -->
+          <div class="form-section">
+            <div class="form-section-title">Customer Details (optional — stores with transaction)</div>
+            <div class="form-grid">
+              <div class="field">
+                <label>First Name</label>
+                <input type="text" id="txn_sale_cust_firstName" placeholder="Drew">
+              </div>
+              <div class="field">
+                <label>Last Name</label>
+                <input type="text" id="txn_sale_cust_lastName" placeholder="Smith">
+              </div>
+              <div class="field">
+                <label>Email</label>
+                <input type="email" id="txn_sale_cust_email" placeholder="drew@example.com">
+              </div>
+              <div class="field">
+                <label>Phone</label>
+                <input type="text" id="txn_sale_cust_phone" placeholder="312-555-1234">
+              </div>
+              <div class="field">
+                <label>Company</label>
+                <input type="text" id="txn_sale_cust_company" placeholder="Acme Corp">
+              </div>
+            </div>
+          </div>
+
+          <!-- Billing Address -->
+          <div class="form-section">
+            <div class="form-section-title">Billing Address (optional)</div>
+            <div class="form-grid">
+              <div class="field">
+                <label>First Name</label>
+                <input type="text" id="txn_sale_bill_firstName" placeholder="Paul">
+              </div>
+              <div class="field">
+                <label>Last Name</label>
+                <input type="text" id="txn_sale_bill_lastName" placeholder="Smith">
+              </div>
+              <div class="field">
+                <label>Street Address</label>
+                <input type="text" id="txn_sale_bill_streetAddress" placeholder="1 E Main St">
+              </div>
+              <div class="field">
+                <label>Extended Address</label>
+                <input type="text" id="txn_sale_bill_extendedAddress" placeholder="Suite 403">
+              </div>
+              <div class="field">
+                <label>City</label>
+                <input type="text" id="txn_sale_bill_locality" placeholder="Chicago">
+              </div>
+              <div class="field">
+                <label>State/Region</label>
+                <input type="text" id="txn_sale_bill_region" placeholder="IL">
+              </div>
+              <div class="field">
+                <label>Postal Code</label>
+                <input type="text" id="txn_sale_bill_postalCode" placeholder="60622">
+              </div>
+              <div class="field">
+                <label>Country (Alpha2)</label>
+                <input type="text" id="txn_sale_bill_countryCodeAlpha2" placeholder="US" maxlength="2">
+              </div>
+            </div>
+          </div>
+
+          <!-- Shipping Address -->
+          <div class="form-section">
+            <div class="form-section-title">Shipping Address (optional)</div>
+            <div class="form-grid">
+              <div class="field">
+                <label>First Name</label>
+                <input type="text" id="txn_sale_ship_firstName" placeholder="Jen">
+              </div>
+              <div class="field">
+                <label>Last Name</label>
+                <input type="text" id="txn_sale_ship_lastName" placeholder="Smith">
+              </div>
+              <div class="field">
+                <label>Street Address</label>
+                <input type="text" id="txn_sale_ship_streetAddress" placeholder="1 E 1st St">
+              </div>
+              <div class="field">
+                <label>City</label>
+                <input type="text" id="txn_sale_ship_locality" placeholder="Chicago">
+              </div>
+              <div class="field">
+                <label>State/Region</label>
+                <input type="text" id="txn_sale_ship_region" placeholder="IL">
+              </div>
+              <div class="field">
+                <label>Postal Code</label>
+                <input type="text" id="txn_sale_ship_postalCode" placeholder="60622">
+              </div>
+              <div class="field">
+                <label>Country (Alpha2)</label>
+                <input type="text" id="txn_sale_ship_countryCodeAlpha2" placeholder="US" maxlength="2">
+              </div>
+            </div>
+          </div>
+
+          <!-- Descriptor -->
+          <div class="form-section">
+            <div class="form-section-title">Dynamic Descriptor (optional)</div>
+            <div class="form-grid">
+              <div class="field">
+                <label>Name <span class="tip" data-tip="Format: CompanyName*ProductName">?</span></label>
+                <input type="text" id="txn_sale_desc_name" placeholder="MyStore*Product">
+              </div>
+              <div class="field">
+                <label>Phone</label>
+                <input type="text" id="txn_sale_desc_phone" placeholder="3125551212">
+              </div>
+              <div class="field">
+                <label>URL</label>
+                <input type="text" id="txn_sale_desc_url" placeholder="mystore.com">
+              </div>
+            </div>
+          </div>
+
+          <!-- Line Item -->
+          <div class="form-section">
+            <div class="form-section-title">Line Item (optional — for L3 processing)</div>
+            <div class="line-item-block">
+              <div class="form-grid">
+                <div class="field">
+                  <label>Name</label>
+                  <input type="text" id="txn_sale_li_name" placeholder="Widget">
+                </div>
+                <div class="field">
+                  <label>Kind</label>
+                  <select id="txn_sale_li_kind">
+                    <option value="">— select —</option>
+                    <option value="debit">debit (sale)</option>
+                    <option value="credit">credit (refund)</option>
+                  </select>
+                </div>
+                <div class="field">
+                  <label>Quantity</label>
+                  <input type="text" id="txn_sale_li_quantity" placeholder="1">
+                </div>
+                <div class="field">
+                  <label>Unit Amount</label>
+                  <input type="text" id="txn_sale_li_unitAmount" placeholder="10.00">
+                </div>
+                <div class="field">
+                  <label>Total Amount</label>
+                  <input type="text" id="txn_sale_li_totalAmount" placeholder="10.00">
+                </div>
+                <div class="field">
+                  <label>Product Code</label>
+                  <input type="text" id="txn_sale_li_productCode" placeholder="SKU-123">
+                </div>
+                <div class="field">
+                  <label>Description</label>
+                  <input type="text" id="txn_sale_li_description" placeholder="optional">
+                </div>
+                <div class="field">
+                  <label>Tax Amount</label>
+                  <input type="text" id="txn_sale_li_taxAmount" placeholder="0.00">
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div class="btn-row">
+            <button class="btn btn-primary" onclick="callAPI('transaction.sale')">▶ Execute</button>
+            <button class="btn btn-secondary" onclick="resetForm('transaction.sale')">Reset</button>
+          </div>
+          <div class="response-panel" id="resp-transaction.sale"></div>
+        </div>
+      </div>
+
+      <!-- Find -->
+      <div class="api-card" id="card-transaction.find">
+        <div class="api-card-header" onclick="toggleCard('transaction.find')">
+          <span class="api-card-method method-get">GET</span>
+          <span class="api-card-name">transaction.find()</span>
+          <span class="api-card-desc">Find a transaction by ID</span>
+          <svg class="api-card-chevron" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 9l6 6 6-6"/></svg>
+        </div>
+        <div class="api-card-body" id="body-transaction.find">
+          <div class="form-grid">
+            <div class="field">
+              <label>Transaction ID <span class="req">*</span></label>
+              <input type="text" id="txn_find_transactionId" placeholder="e.g. abc123de">
+            </div>
+          </div>
+          <div class="btn-row">
+            <button class="btn btn-primary" onclick="callAPI('transaction.find')">▶ Execute</button>
+          </div>
+          <div class="response-panel" id="resp-transaction.find"></div>
+        </div>
+      </div>
+
+      <!-- Refund -->
+      <div class="api-card" id="card-transaction.refund">
+        <div class="api-card-header" onclick="toggleCard('transaction.refund')">
+          <span class="api-card-method method-post">POST</span>
+          <span class="api-card-name">transaction.refund()</span>
+          <span class="api-card-desc">Refund a settled transaction</span>
+          <svg class="api-card-chevron" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 9l6 6 6-6"/></svg>
+        </div>
+        <div class="api-card-body" id="body-transaction.refund">
+          <div class="form-grid">
+            <div class="field">
+              <label>Transaction ID <span class="req">*</span></label>
+              <input type="text" id="txn_refund_transactionId" placeholder="settled transaction ID">
+            </div>
+            <div class="field">
+              <label>Amount <span class="tip" data-tip="Leave blank to refund the full amount">?</span></label>
+              <input type="text" id="txn_refund_amount" placeholder="leave blank for full refund">
+            </div>
+          </div>
+          <div class="btn-row">
+            <button class="btn btn-primary" onclick="callAPI('transaction.refund')">▶ Execute</button>
+          </div>
+          <div class="response-panel" id="resp-transaction.refund"></div>
+        </div>
+      </div>
+
+      <!-- Submit for Settlement -->
+      <div class="api-card" id="card-transaction.submitForSettlement">
+        <div class="api-card-header" onclick="toggleCard('transaction.submitForSettlement')">
+          <span class="api-card-method method-post">POST</span>
+          <span class="api-card-name">transaction.submitForSettlement()</span>
+          <span class="api-card-desc">Submit an authorized transaction for settlement</span>
+          <svg class="api-card-chevron" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 9l6 6 6-6"/></svg>
+        </div>
+        <div class="api-card-body" id="body-transaction.submitForSettlement">
+          <div class="form-grid">
+            <div class="field">
+              <label>Transaction ID <span class="req">*</span></label>
+              <input type="text" id="txn_sfs_transactionId" placeholder="authorized transaction ID">
+            </div>
+            <div class="field">
+              <label>Amount <span class="tip" data-tip="Leave blank to settle the full authorized amount">?</span></label>
+              <input type="text" id="txn_sfs_amount" placeholder="leave blank for full amount">
+            </div>
+          </div>
+          <div class="btn-row">
+            <button class="btn btn-primary" onclick="callAPI('transaction.submitForSettlement')">▶ Execute</button>
+          </div>
+          <div class="response-panel" id="resp-transaction.submitForSettlement"></div>
+        </div>
+      </div>
+
+      <!-- Submit for Partial Settlement -->
+      <div class="api-card" id="card-transaction.submitForPartialSettlement">
+        <div class="api-card-header" onclick="toggleCard('transaction.submitForPartialSettlement')">
+          <span class="api-card-method method-post">POST</span>
+          <span class="api-card-name">transaction.submitForPartialSettlement()</span>
+          <span class="api-card-desc">Partially settle an authorized transaction</span>
+          <svg class="api-card-chevron" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 9l6 6 6-6"/></svg>
+        </div>
+        <div class="api-card-body" id="body-transaction.submitForPartialSettlement">
+          <div class="form-grid">
+            <div class="field">
+              <label>Transaction ID <span class="req">*</span></label>
+              <input type="text" id="txn_sfps_transactionId" placeholder="authorized transaction ID">
+            </div>
+            <div class="field">
+              <label>Amount <span class="req">*</span></label>
+              <input type="text" id="txn_sfps_amount" placeholder="partial amount to settle">
+            </div>
+          </div>
+          <div class="btn-row">
+            <button class="btn btn-primary" onclick="callAPI('transaction.submitForPartialSettlement')">▶ Execute</button>
+          </div>
+          <div class="response-panel" id="resp-transaction.submitForPartialSettlement"></div>
+        </div>
+      </div>
+
+      <!-- Adjust Authorization -->
+      <div class="api-card" id="card-transaction.adjustAuthorization">
+        <div class="api-card-header" onclick="toggleCard('transaction.adjustAuthorization')">
+          <span class="api-card-method method-put">PUT</span>
+          <span class="api-card-name">transaction.adjustAuthorization()</span>
+          <span class="api-card-desc">Adjust the amount of an authorized transaction</span>
+          <svg class="api-card-chevron" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 9l6 6 6-6"/></svg>
+        </div>
+        <div class="api-card-body" id="body-transaction.adjustAuthorization">
+          <div class="form-grid">
+            <div class="field">
+              <label>Transaction ID <span class="req">*</span></label>
+              <input type="text" id="txn_adj_transactionId" placeholder="authorized transaction ID">
+            </div>
+            <div class="field">
+              <label>New Amount <span class="req">*</span></label>
+              <input type="text" id="txn_adj_amount" placeholder="new authorized amount">
+            </div>
+          </div>
+          <div class="btn-row">
+            <button class="btn btn-primary" onclick="callAPI('transaction.adjustAuthorization')">▶ Execute</button>
+          </div>
+          <div class="response-panel" id="resp-transaction.adjustAuthorization"></div>
+        </div>
+      </div>
+
+      <!-- Search -->
+      <div class="api-card" id="card-transaction.search">
+        <div class="api-card-header" onclick="toggleCard('transaction.search')">
+          <span class="api-card-method method-get">SRC</span>
+          <span class="api-card-name">transaction.search()</span>
+          <span class="api-card-desc">Search transactions (returns up to 25)</span>
+          <svg class="api-card-chevron" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 9l6 6 6-6"/></svg>
+        </div>
+        <div class="api-card-body" id="body-transaction.search">
+          <div class="form-grid">
+            <div class="field">
+              <label>Transaction ID</label>
+              <input type="text" id="txn_search_id" placeholder="exact match">
+            </div>
+            <div class="field">
+              <label>Status</label>
+              <select id="txn_search_status">
+                <option value="">— any —</option>
+                <option value="authorized">authorized</option>
+                <option value="submitted_for_settlement">submitted_for_settlement</option>
+                <option value="settling">settling</option>
+                <option value="settled">settled</option>
+                <option value="voided">voided</option>
+                <option value="failed">failed</option>
+                <option value="processor_declined">processor_declined</option>
+                <option value="gateway_rejected">gateway_rejected</option>
+              </select>
+            </div>
+            <div class="field">
+              <label>Customer ID</label>
+              <input type="text" id="txn_search_customerId" placeholder="exact match">
+            </div>
+            <div class="field">
+              <label>Customer Email</label>
+              <input type="email" id="txn_search_customerEmail" placeholder="exact match">
+            </div>
+            <div class="field">
+              <label>Order ID</label>
+              <input type="text" id="txn_search_orderId" placeholder="exact match">
+            </div>
+            <div class="field">
+              <label>Payment Method Token</label>
+              <input type="text" id="txn_search_paymentMethodToken" placeholder="exact match">
+            </div>
+            <div class="field">
+              <label>Created After</label>
+              <input type="datetime-local" id="txn_search_createdAfter">
+            </div>
+            <div class="field">
+              <label>Created Before</label>
+              <input type="datetime-local" id="txn_search_createdBefore">
+            </div>
+          </div>
+          <div class="btn-row">
+            <button class="btn btn-primary" onclick="callAPI('transaction.search')">▶ Execute</button>
+          </div>
+          <div class="response-panel" id="resp-transaction.search"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ══════════════════════════════════════════════════════════════════ -->
+    <!-- SUBSCRIPTION                                                        -->
+    <!-- ══════════════════════════════════════════════════════════════════ -->
+    <div id="section-subscription" class="api-section">
+      <div class="section-header">
+        <div class="section-title">Subscription</div>
+        <a class="doc-link" href="https://developer.paypal.com/braintree/docs/reference/request/subscription/create/php" target="_blank">Docs ↗</a>
+      </div>
+      <p class="section-subtitle">Manage recurring billing subscriptions.</p>
+
+      <!-- Create -->
+      <div class="api-card" id="card-subscription.create">
+        <div class="api-card-header open" onclick="toggleCard('subscription.create')">
+          <span class="api-card-method method-post">POST</span>
+          <span class="api-card-name">subscription.create()</span>
+          <span class="api-card-desc">Create a new subscription</span>
+          <svg class="api-card-chevron" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 9l6 6 6-6"/></svg>
+        </div>
+        <div class="api-card-body open" id="body-subscription.create">
+          <div class="form-grid">
+            <div class="field">
+              <label>Payment Method Token <span class="req">*</span></label>
+              <input type="text" id="sub_create_paymentMethodToken" placeholder="vaulted payment method token">
+            </div>
+            <div class="field">
+              <label>Plan ID <span class="req">*</span></label>
+              <input type="text" id="sub_create_planId" placeholder="existing plan ID">
+            </div>
+            <div class="field">
+              <label>Price Override <span class="tip" data-tip="Overrides the plan price">?</span></label>
+              <input type="text" id="sub_create_price" placeholder="use plan price if blank">
+            </div>
+            <div class="field">
+              <label>Subscription ID <span class="tip" data-tip="Custom ID; auto-generated if blank">?</span></label>
+              <input type="text" id="sub_create_id" placeholder="optional custom ID">
+            </div>
+            <div class="field">
+              <label>Merchant Account ID</label>
+              <input type="text" id="sub_create_merchantAccountId" placeholder="optional">
+            </div>
+            <div class="field">
+              <label>Number of Billing Cycles</label>
+              <input type="text" id="sub_create_numberOfBillingCycles" placeholder="blank = unlimited">
+            </div>
+            <div class="field">
+              <label>First Billing Date</label>
+              <input type="date" id="sub_create_firstBillingDate">
+            </div>
+          </div>
+          <div class="form-section">
+            <div class="form-section-title">Trial Period</div>
+            <div style="display:flex;flex-wrap:wrap;gap:12px;align-items:center;">
+              <label class="checkbox-row"><input type="checkbox" id="sub_create_trialPeriod"><span>Enable Trial Period</span></label>
+              <div class="field" style="flex:1;min-width:100px;">
+                <label>Duration</label>
+                <input type="text" id="sub_create_trialDuration" placeholder="14">
+              </div>
+              <div class="field" style="flex:1;min-width:100px;">
+                <label>Unit</label>
+                <select id="sub_create_trialDurationUnit">
+                  <option value="">— select —</option>
+                  <option value="day">day</option>
+                  <option value="month">month</option>
+                </select>
+              </div>
+            </div>
+          </div>
+          <div class="btn-row">
+            <button class="btn btn-primary" onclick="callAPI('subscription.create')">▶ Execute</button>
+          </div>
+          <div class="response-panel" id="resp-subscription.create"></div>
+        </div>
+      </div>
+
+      <!-- Find -->
+      <div class="api-card" id="card-subscription.find">
+        <div class="api-card-header" onclick="toggleCard('subscription.find')">
+          <span class="api-card-method method-get">GET</span>
+          <span class="api-card-name">subscription.find()</span>
+          <span class="api-card-desc">Find a subscription by ID</span>
+          <svg class="api-card-chevron" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 9l6 6 6-6"/></svg>
+        </div>
+        <div class="api-card-body" id="body-subscription.find">
+          <div class="form-grid">
+            <div class="field">
+              <label>Subscription ID <span class="req">*</span></label>
+              <input type="text" id="sub_find_subscriptionId" placeholder="subscription ID">
+            </div>
+          </div>
+          <div class="btn-row">
+            <button class="btn btn-primary" onclick="callAPI('subscription.find')">▶ Execute</button>
+          </div>
+          <div class="response-panel" id="resp-subscription.find"></div>
+        </div>
+      </div>
+
+      <!-- Update -->
+      <div class="api-card" id="card-subscription.update">
+        <div class="api-card-header" onclick="toggleCard('subscription.update')">
+          <span class="api-card-method method-put">PUT</span>
+          <span class="api-card-name">subscription.update()</span>
+          <span class="api-card-desc">Update a subscription</span>
+          <svg class="api-card-chevron" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 9l6 6 6-6"/></svg>
+        </div>
+        <div class="api-card-body" id="body-subscription.update">
+          <div class="form-grid">
+            <div class="field">
+              <label>Subscription ID <span class="req">*</span></label>
+              <input type="text" id="sub_update_subscriptionId" placeholder="existing subscription ID">
+            </div>
+            <div class="field">
+              <label>New Price</label>
+              <input type="text" id="sub_update_price" placeholder="new price amount">
+            </div>
+            <div class="field">
+              <label>New Plan ID</label>
+              <input type="text" id="sub_update_planId" placeholder="new plan ID">
+            </div>
+            <div class="field">
+              <label>Payment Method Token</label>
+              <input type="text" id="sub_update_paymentMethodToken" placeholder="new payment method token">
+            </div>
+            <div class="field">
+              <label>Number of Billing Cycles</label>
+              <input type="text" id="sub_update_numberOfBillingCycles" placeholder="updated cycle count">
+            </div>
+          </div>
+          <div class="form-section">
+            <div class="form-section-title">Options</div>
+            <div style="display:flex;flex-wrap:wrap;gap:12px;">
+              <label class="checkbox-row"><input type="checkbox" id="sub_update_prorateCharges"><span>Prorate Charges</span></label>
+              <label class="checkbox-row"><input type="checkbox" id="sub_update_revertOnFailure"><span>Revert on Proration Failure</span></label>
+            </div>
+          </div>
+          <div class="btn-row">
+            <button class="btn btn-primary" onclick="callAPI('subscription.update')">▶ Execute</button>
+          </div>
+          <div class="response-panel" id="resp-subscription.update"></div>
+        </div>
+      </div>
+
+      <!-- Cancel -->
+      <div class="api-card" id="card-subscription.cancel">
+        <div class="api-card-header" onclick="toggleCard('subscription.cancel')">
+          <span class="api-card-method method-del">DEL</span>
+          <span class="api-card-name">subscription.cancel()</span>
+          <span class="api-card-desc">Cancel an active subscription</span>
+          <svg class="api-card-chevron" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 9l6 6 6-6"/></svg>
+        </div>
+        <div class="api-card-body" id="body-subscription.cancel">
+          <div class="form-grid">
+            <div class="field">
+              <label>Subscription ID <span class="req">*</span></label>
+              <input type="text" id="sub_cancel_subscriptionId" placeholder="existing subscription ID">
+            </div>
+          </div>
+          <div class="btn-row">
+            <button class="btn btn-primary" onclick="callAPI('subscription.cancel')">▶ Execute</button>
+          </div>
+          <div class="response-panel" id="resp-subscription.cancel"></div>
+        </div>
+      </div>
+
+      <!-- Retry Charge -->
+      <div class="api-card" id="card-subscription.retryCharge">
+        <div class="api-card-header" onclick="toggleCard('subscription.retryCharge')">
+          <span class="api-card-method method-post">POST</span>
+          <span class="api-card-name">subscription.retryCharge()</span>
+          <span class="api-card-desc">Retry a failed subscription charge</span>
+          <svg class="api-card-chevron" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 9l6 6 6-6"/></svg>
+        </div>
+        <div class="api-card-body" id="body-subscription.retryCharge">
+          <div class="form-grid">
+            <div class="field">
+              <label>Subscription ID <span class="req">*</span></label>
+              <input type="text" id="sub_retry_subscriptionId" placeholder="subscription ID">
+            </div>
+            <div class="field">
+              <label>Amount <span class="tip" data-tip="Leave blank to use the subscription amount">?</span></label>
+              <input type="text" id="sub_retry_amount" placeholder="leave blank for subscription amount">
+            </div>
+          </div>
+          <div class="btn-row">
+            <button class="btn btn-primary" onclick="callAPI('subscription.retryCharge')">▶ Execute</button>
+          </div>
+          <div class="response-panel" id="resp-subscription.retryCharge"></div>
+        </div>
+      </div>
+
+      <!-- Search -->
+      <div class="api-card" id="card-subscription.search">
+        <div class="api-card-header" onclick="toggleCard('subscription.search')">
+          <span class="api-card-method method-get">SRC</span>
+          <span class="api-card-name">subscription.search()</span>
+          <span class="api-card-desc">Search subscriptions (returns up to 25)</span>
+          <svg class="api-card-chevron" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 9l6 6 6-6"/></svg>
+        </div>
+        <div class="api-card-body" id="body-subscription.search">
+          <div class="form-grid">
+            <div class="field">
+              <label>Subscription ID</label>
+              <input type="text" id="sub_search_id" placeholder="exact match">
+            </div>
+            <div class="field">
+              <label>Plan ID</label>
+              <input type="text" id="sub_search_planId" placeholder="exact match">
+            </div>
+            <div class="field">
+              <label>Status</label>
+              <select id="sub_search_status">
+                <option value="">— any —</option>
+                <option value="Active">Active</option>
+                <option value="Canceled">Canceled</option>
+                <option value="Expired">Expired</option>
+                <option value="PastDue">PastDue</option>
+                <option value="Pending">Pending</option>
+              </select>
+            </div>
+            <div class="field">
+              <label>Merchant Account ID</label>
+              <input type="text" id="sub_search_merchantAccountId" placeholder="exact match">
+            </div>
+          </div>
+          <div class="btn-row">
+            <button class="btn btn-primary" onclick="callAPI('subscription.search')">▶ Execute</button>
+          </div>
+          <div class="response-panel" id="resp-subscription.search"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ══════════════════════════════════════════════════════════════════ -->
+    <!-- PLAN                                                                -->
+    <!-- ══════════════════════════════════════════════════════════════════ -->
+    <div id="section-plan" class="api-section">
+      <div class="section-header">
+        <div class="section-title">Plan</div>
+        <a class="doc-link" href="https://developer.paypal.com/braintree/docs/reference/request/plan/all/php" target="_blank">Docs ↗</a>
+      </div>
+      <p class="section-subtitle">Manage recurring billing plans.</p>
+
+      <!-- All -->
+      <div class="api-card" id="card-plan.all">
+        <div class="api-card-header open" onclick="toggleCard('plan.all')">
+          <span class="api-card-method method-get">GET</span>
+          <span class="api-card-name">plan.all()</span>
+          <span class="api-card-desc">Retrieve all plans</span>
+          <svg class="api-card-chevron" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 9l6 6 6-6"/></svg>
+        </div>
+        <div class="api-card-body open" id="body-plan.all">
+          <p style="font-size:12px;color:var(--text3);margin-bottom:12px;">No parameters required. Returns all configured plans in your account.</p>
+          <div class="btn-row">
+            <button class="btn btn-primary" onclick="callAPI('plan.all')">▶ Execute</button>
+          </div>
+          <div class="response-panel" id="resp-plan.all"></div>
+        </div>
+      </div>
+
+      <!-- Create -->
+      <div class="api-card" id="card-plan.create">
+        <div class="api-card-header" onclick="toggleCard('plan.create')">
+          <span class="api-card-method method-post">POST</span>
+          <span class="api-card-name">plan.create()</span>
+          <span class="api-card-desc">Create a new billing plan</span>
+          <svg class="api-card-chevron" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 9l6 6 6-6"/></svg>
+        </div>
+        <div class="api-card-body" id="body-plan.create">
+          <div class="form-grid">
+            <div class="field">
+              <label>Name <span class="req">*</span></label>
+              <input type="text" id="plan_create_name" placeholder="Monthly Starter">
+            </div>
+            <div class="field">
+              <label>Plan ID <span class="tip" data-tip="Custom ID; auto-generated if blank">?</span></label>
+              <input type="text" id="plan_create_id" placeholder="optional custom ID">
+            </div>
+            <div class="field">
+              <label>Price <span class="req">*</span></label>
+              <input type="text" id="plan_create_price" placeholder="9.99">
+            </div>
+            <div class="field">
+              <label>Billing Frequency <span class="req">*</span> <span class="tip" data-tip="Number of months between charges">?</span></label>
+              <input type="text" id="plan_create_billingFrequency" placeholder="1">
+            </div>
+            <div class="field">
+              <label>Currency ISO Code</label>
+              <input type="text" id="plan_create_currencyIsoCode" placeholder="USD" maxlength="3">
+            </div>
+            <div class="field">
+              <label>Number of Billing Cycles</label>
+              <input type="text" id="plan_create_numberOfBillingCycles" placeholder="blank = unlimited">
+            </div>
+            <div class="field">
+              <label>Description</label>
+              <input type="text" id="plan_create_description" placeholder="optional description">
+            </div>
+          </div>
+          <div class="form-section">
+            <div class="form-section-title">Trial Period</div>
+            <div style="display:flex;flex-wrap:wrap;gap:12px;align-items:center;">
+              <label class="checkbox-row"><input type="checkbox" id="plan_create_trialPeriod"><span>Enable Trial</span></label>
+              <div class="field" style="flex:1;min-width:80px;">
+                <label>Duration</label>
+                <input type="text" id="plan_create_trialDuration" placeholder="14">
+              </div>
+              <div class="field" style="flex:1;min-width:80px;">
+                <label>Unit</label>
+                <select id="plan_create_trialDurationUnit">
+                  <option value="">— select —</option>
+                  <option value="day">day</option>
+                  <option value="month">month</option>
+                </select>
+              </div>
+            </div>
+          </div>
+          <div class="btn-row">
+            <button class="btn btn-primary" onclick="callAPI('plan.create')">▶ Execute</button>
+          </div>
+          <div class="response-panel" id="resp-plan.create"></div>
+        </div>
+      </div>
+
+      <!-- Find -->
+      <div class="api-card" id="card-plan.find">
+        <div class="api-card-header" onclick="toggleCard('plan.find')">
+          <span class="api-card-method method-get">GET</span>
+          <span class="api-card-name">plan.find()</span>
+          <span class="api-card-desc">Find a plan by ID</span>
+          <svg class="api-card-chevron" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 9l6 6 6-6"/></svg>
+        </div>
+        <div class="api-card-body" id="body-plan.find">
+          <div class="form-grid">
+            <div class="field">
+              <label>Plan ID <span class="req">*</span></label>
+              <input type="text" id="plan_find_planId" placeholder="plan ID">
+            </div>
+          </div>
+          <div class="btn-row">
+            <button class="btn btn-primary" onclick="callAPI('plan.find')">▶ Execute</button>
+          </div>
+          <div class="response-panel" id="resp-plan.find"></div>
+        </div>
+      </div>
+
+      <!-- Update -->
+      <div class="api-card" id="card-plan.update">
+        <div class="api-card-header" onclick="toggleCard('plan.update')">
+          <span class="api-card-method method-put">PUT</span>
+          <span class="api-card-name">plan.update()</span>
+          <span class="api-card-desc">Update an existing plan</span>
+          <svg class="api-card-chevron" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 9l6 6 6-6"/></svg>
+        </div>
+        <div class="api-card-body" id="body-plan.update">
+          <div class="form-grid">
+            <div class="field">
+              <label>Plan ID <span class="req">*</span></label>
+              <input type="text" id="plan_update_planId" placeholder="existing plan ID">
+            </div>
+            <div class="field">
+              <label>Name</label>
+              <input type="text" id="plan_update_name" placeholder="updated name">
+            </div>
+            <div class="field">
+              <label>Price</label>
+              <input type="text" id="plan_update_price" placeholder="updated price">
+            </div>
+            <div class="field">
+              <label>Description</label>
+              <input type="text" id="plan_update_description" placeholder="updated description">
+            </div>
+          </div>
+          <div class="btn-row">
+            <button class="btn btn-primary" onclick="callAPI('plan.update')">▶ Execute</button>
+          </div>
+          <div class="response-panel" id="resp-plan.update"></div>
+        </div>
+      </div>
+    </div>
+
+  </main>
+</div>
+
+<script>
+// ── Config ───────────────────────────────────────────────────────────────────
+const API_ENDPOINT = 'api.php';
+
+// ── Navigation ────────────────────────────────────────────────────────────────
+function showSection(sectionId, cardId) {
+  document.querySelectorAll('.api-section').forEach(s => s.classList.remove('active'));
+  document.querySelectorAll('.sidebar-item').forEach(i => i.classList.remove('active'));
+  document.getElementById('section-' + sectionId).classList.add('active');
+
+  // Highlight active sidebar item
+  event.currentTarget.classList.add('active');
+
+  // Open the target card
+  if (cardId) {
+    const body = document.getElementById('body-' + cardId);
+    const header = document.querySelector('#card-' + cardId + ' .api-card-header');
+    if (body && !body.classList.contains('open')) {
+      body.classList.add('open');
+      header.classList.add('open');
+    }
+  }
+
+  // Update env label
+  const env = document.getElementById('cred_env').value || 'sandbox';
+  document.getElementById('envLabel').textContent = env.toUpperCase();
+}
+
+// ── Card Toggle ───────────────────────────────────────────────────────────────
+function toggleCard(id) {
+  const body   = document.getElementById('body-' + id);
+  const header = document.querySelector('#card-' + id + ' .api-card-header');
+  body.classList.toggle('open');
+  header.classList.toggle('open');
+}
+
+// ── Credentials Toggle ────────────────────────────────────────────────────────
+function toggleCreds() {
+  const body    = document.getElementById('credsBody');
+  const toggle  = document.getElementById('credsToggle');
+  body.classList.toggle('open');
+  toggle.classList.toggle('open');
+}
+
+// ── Tab Switching ─────────────────────────────────────────────────────────────
+function switchTab(groupId, tabId, el) {
+  document.querySelectorAll(`[id^="${groupId}-"]`).forEach(p => p.classList.remove('active'));
+  el.closest('.tabs').querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+  document.getElementById(groupId + '-' + tabId).classList.add('active');
+  el.classList.add('active');
+}
+
+// ── Helpers ───────────────────────────────────────────────────────────────────
+function val(id) {
+  const el = document.getElementById(id);
+  if (!el) return '';
+  if (el.type === 'checkbox') return el.checked;
+  return el.value.trim();
+}
+
+function getCredentials() {
+  const env = val('cred_env');
+  const mid = val('cred_merchantId');
+  const pub = val('cred_publicKey');
+  const prv = val('cred_privateKey');
+  if (!mid && !pub && !prv) return {}; // use defaults
+  return { environment: env || 'sandbox', merchantId: mid, publicKey: pub, privateKey: prv };
+}
+
+// ── JSON Syntax Highlighter ───────────────────────────────────────────────────
+function highlight(json) {
+  return json
+    .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+    .replace(/("(\\u[a-zA-Z0-9]{4}|\\[^u]|[^\\"])*"(\s*:)?|\b(true|false|null)\b|-?\d+(?:\.\d*)?(?:[eE][+\-]?\d+)?)/g, m => {
+      if (/^"/.test(m)) {
+        return /:$/.test(m) ? `<span class="json-key">${m}</span>` : `<span class="json-string">${m}</span>`;
+      }
+      if (/true|false/.test(m)) return `<span class="json-bool">${m}</span>`;
+      if (/null/.test(m))       return `<span class="json-null">${m}</span>`;
+      return `<span class="json-number">${m}</span>`;
+    });
+}
+
+// ── Show Response ─────────────────────────────────────────────────────────────
+function showResponse(actionId, data, elapsed, isError) {
+  const panel = document.getElementById('resp-' + actionId);
+  panel.classList.add('visible');
+  const statusClass = isError ? 'status-error' : 'status-success';
+  const statusText  = isError ? '✗  ERROR' : '✓  SUCCESS';
+  const prettyJson  = JSON.stringify(data, null, 2);
+  panel.innerHTML = `
+    <div class="response-header">
+      <span class="response-status ${statusClass}">${statusText}</span>
+      <span style="font-family:var(--mono);font-size:10px;color:var(--text3);">${actionId}</span>
+      <span class="response-time">${elapsed}ms</span>
+      <button class="response-copy" onclick="copyResponse(this, '${actionId}')">Copy</button>
+    </div>
+    <div class="response-body" id="rb-${actionId}">${highlight(prettyJson)}</div>
+  `;
+  // Store raw for copy
+  panel._rawJson = prettyJson;
+}
+
+function copyResponse(btn, actionId) {
+  const panel = document.getElementById('resp-' + actionId);
+  navigator.clipboard.writeText(panel._rawJson || '').then(() => {
+    btn.textContent = 'Copied!';
+    setTimeout(() => btn.textContent = 'Copy', 1500);
+  });
+}
+
+// ── Main API Caller ───────────────────────────────────────────────────────────
+async function callAPI(action) {
+  const btn = event.currentTarget;
+  btn.disabled = true;
+  btn.classList.add('btn-loading');
+  const origText = btn.innerHTML;
+  btn.innerHTML = '';
+
+  let params = {};
+  const creds = getCredentials();
+  const t0 = Date.now();
+
+  try {
+    // ── Build params per action ────────────────────────────────────────────
+    switch (action) {
+
+      case 'clientToken.generate':
+        params = {
+          customerId:        val('ct_customerId'),
+          merchantAccountId: val('ct_merchantAccountId'),
+          version:           val('ct_version'),
+        };
+        break;
+
+      case 'customer.create':
+        params = {
+          id: val('cust_create_id'), firstName: val('cust_create_firstName'),
+          lastName: val('cust_create_lastName'), email: val('cust_create_email'),
+          phone: val('cust_create_phone'), company: val('cust_create_company'),
+          website: val('cust_create_website'), fax: val('cust_create_fax'),
+        };
+        break;
+
+      case 'customer.find':
+        params = { customerId: val('cust_find_customerId') };
+        break;
+
+      case 'customer.update':
+        params = {
+          customerId: val('cust_update_customerId'), firstName: val('cust_update_firstName'),
+          lastName: val('cust_update_lastName'), email: val('cust_update_email'),
+          phone: val('cust_update_phone'), company: val('cust_update_company'),
+          website: val('cust_update_website'),
+        };
+        break;
+
+      case 'customer.delete':
+        params = { customerId: val('cust_delete_customerId') };
+        break;
+
+      case 'customer.search':
+        params = { search: {
+          id: val('cust_search_id'), email: val('cust_search_email'),
+          firstName: val('cust_search_firstName'), lastName: val('cust_search_lastName'),
+          company: val('cust_search_company'), phone: val('cust_search_phone'),
+        }};
+        break;
+
+      case 'creditCard.create':
+        params = {
+          customerId: val('cc_create_customerId'), number: val('cc_create_number'),
+          expirationDate: val('cc_create_expirationDate'), cvv: val('cc_create_cvv'),
+          cardholderName: val('cc_create_cardholderName'), token: val('cc_create_token'),
+          verifyCard: val('cc_create_verifyCard'), makeDefault: val('cc_create_makeDefault'),
+          failOnDuplicate: val('cc_create_failOnDuplicate'),
+        };
+        break;
+
+      case 'creditCard.find':
+        params = { token: val('cc_find_token') };
+        break;
+
+      case 'creditCard.update':
+        params = {
+          token: val('cc_update_token'), expirationDate: val('cc_update_expirationDate'),
+          cardholderName: val('cc_update_cardholderName'), cvv: val('cc_update_cvv'),
+          verifyCard: val('cc_update_verifyCard'), makeDefault: val('cc_update_makeDefault'),
+        };
+        break;
+
+      case 'creditCard.delete':
+        params = { token: val('cc_delete_token') };
+        break;
+
+      case 'paymentMethod.create':
+        params = {
+          customerId: val('pm_create_customerId'), paymentMethodNonce: val('pm_create_paymentMethodNonce'),
+          token: val('pm_create_token'), makeDefault: val('pm_create_makeDefault'),
+          verifyCard: val('pm_create_verifyCard'), failOnDuplicate: val('pm_create_failOnDuplicate'),
+        };
+        break;
+
+      case 'paymentMethod.find':
+        params = { token: val('pm_find_token') };
+        break;
+
+      case 'paymentMethod.update':
+        params = {
+          token: val('pm_update_token'), cardholderName: val('pm_update_cardholderName'),
+          expirationDate: val('pm_update_expirationDate'), paymentMethodNonce: val('pm_update_paymentMethodNonce'),
+          makeDefault: val('pm_update_makeDefault'), verifyCard: val('pm_update_verifyCard'),
+        };
+        break;
+
+      case 'paymentMethod.delete':
+        params = { token: val('pm_delete_token'), revokeAllGrants: val('pm_delete_revokeAllGrants') };
+        break;
+
+      case 'paymentMethod.grant':
+        params = {
+          token: val('pm_grant_token'), allowVaulting: val('pm_grant_allowVaulting'),
+          includeBillingPostalCode: val('pm_grant_includeBillingPostalCode'),
+        };
+        break;
+
+      case 'paymentMethod.revoke':
+        params = { token: val('pm_revoke_token') };
+        break;
+
+      case 'transaction.sale': {
+        // Determine which payment source tab is active
+        const activeTab = document.querySelector('#txn-source .tab-panel.active');
+        params = {
+          amount: val('txn_sale_amount'),
+          paymentMethodNonce: activeTab?.id.endsWith('nonce') ? val('txn_sale_paymentMethodNonce') : '',
+          paymentMethodToken: activeTab?.id.endsWith('token') ? val('txn_sale_paymentMethodToken') : '',
+          customerId:         activeTab?.id.endsWith('custid') ? val('txn_sale_customerId') : '',
+          orderId: val('txn_sale_orderId'),
+          merchantAccountId: val('txn_sale_merchantAccountId'),
+          purchaseOrderNumber: val('txn_sale_purchaseOrderNumber'),
+          taxAmount: val('txn_sale_taxAmount'),
+          shippingAmount: val('txn_sale_shippingAmount'),
+          deviceData: val('txn_sale_deviceData'),
+          channel: val('txn_sale_channel'),
+          submitForSettlement: val('txn_sale_submitForSettlement'),
+          storeInVault: val('txn_sale_storeInVault'),
+          storeInVaultOnSuccess: val('txn_sale_storeInVaultOnSuccess'),
+          addBillingAddressToPaymentMethod: val('txn_sale_addBillingAddressToPaymentMethod'),
+          customer: {
+            firstName: val('txn_sale_cust_firstName'), lastName: val('txn_sale_cust_lastName'),
+            email: val('txn_sale_cust_email'), phone: val('txn_sale_cust_phone'),
+            company: val('txn_sale_cust_company'),
+          },
+          billing: {
+            firstName: val('txn_sale_bill_firstName'), lastName: val('txn_sale_bill_lastName'),
+            streetAddress: val('txn_sale_bill_streetAddress'), extendedAddress: val('txn_sale_bill_extendedAddress'),
+            locality: val('txn_sale_bill_locality'), region: val('txn_sale_bill_region'),
+            postalCode: val('txn_sale_bill_postalCode'), countryCodeAlpha2: val('txn_sale_bill_countryCodeAlpha2'),
+          },
+          shipping: {
+            firstName: val('txn_sale_ship_firstName'), lastName: val('txn_sale_ship_lastName'),
+            streetAddress: val('txn_sale_ship_streetAddress'), locality: val('txn_sale_ship_locality'),
+            region: val('txn_sale_ship_region'), postalCode: val('txn_sale_ship_postalCode'),
+            countryCodeAlpha2: val('txn_sale_ship_countryCodeAlpha2'),
+          },
+          descriptor: {
+            name: val('txn_sale_desc_name'), phone: val('txn_sale_desc_phone'), url: val('txn_sale_desc_url'),
+          },
+          lineItems: (() => {
+            const li = {
+              name: val('txn_sale_li_name'), kind: val('txn_sale_li_kind'),
+              quantity: val('txn_sale_li_quantity'), unitAmount: val('txn_sale_li_unitAmount'),
+              totalAmount: val('txn_sale_li_totalAmount'), productCode: val('txn_sale_li_productCode'),
+              description: val('txn_sale_li_description'), taxAmount: val('txn_sale_li_taxAmount'),
+            };
+            return li.name ? [li] : [];
+          })(),
+        };
+        break;
+      }
+
+      case 'transaction.find':
+        params = { transactionId: val('txn_find_transactionId') };
+        break;
+
+      case 'transaction.refund':
+        params = { transactionId: val('txn_refund_transactionId'), amount: val('txn_refund_amount') };
+        break;
+
+      case 'transaction.submitForSettlement':
+        params = { transactionId: val('txn_sfs_transactionId'), amount: val('txn_sfs_amount') };
+        break;
+
+      case 'transaction.submitForPartialSettlement':
+        params = { transactionId: val('txn_sfps_transactionId'), amount: val('txn_sfps_amount') };
+        break;
+
+      case 'transaction.adjustAuthorization':
+        params = { transactionId: val('txn_adj_transactionId'), amount: val('txn_adj_amount') };
+        break;
+
+      case 'transaction.search':
+        params = { search: {
+          id: val('txn_search_id'), status: val('txn_search_status'),
+          customerId: val('txn_search_customerId'), customerEmail: val('txn_search_customerEmail'),
+          orderId: val('txn_search_orderId'), paymentMethodToken: val('txn_search_paymentMethodToken'),
+          createdAfter: val('txn_search_createdAfter'), createdBefore: val('txn_search_createdBefore'),
+        }};
+        break;
+
+      case 'subscription.create':
+        params = {
+          paymentMethodToken: val('sub_create_paymentMethodToken'), planId: val('sub_create_planId'),
+          price: val('sub_create_price'), id: val('sub_create_id'),
+          merchantAccountId: val('sub_create_merchantAccountId'),
+          numberOfBillingCycles: val('sub_create_numberOfBillingCycles'),
+          firstBillingDate: val('sub_create_firstBillingDate'),
+          trialPeriod: val('sub_create_trialPeriod'),
+          trialDuration: val('sub_create_trialDuration'),
+          trialDurationUnit: val('sub_create_trialDurationUnit'),
+        };
+        break;
+
+      case 'subscription.find':
+        params = { subscriptionId: val('sub_find_subscriptionId') };
+        break;
+
+      case 'subscription.update':
+        params = {
+          subscriptionId: val('sub_update_subscriptionId'), price: val('sub_update_price'),
+          planId: val('sub_update_planId'), paymentMethodToken: val('sub_update_paymentMethodToken'),
+          numberOfBillingCycles: val('sub_update_numberOfBillingCycles'),
+          prorateCharges: val('sub_update_prorateCharges'), revertOnFailure: val('sub_update_revertOnFailure'),
+        };
+        break;
+
+      case 'subscription.cancel':
+        params = { subscriptionId: val('sub_cancel_subscriptionId') };
+        break;
+
+      case 'subscription.retryCharge':
+        params = { subscriptionId: val('sub_retry_subscriptionId'), amount: val('sub_retry_amount') };
+        break;
+
+      case 'subscription.search':
+        params = { search: {
+          id: val('sub_search_id'), planId: val('sub_search_planId'),
+          status: val('sub_search_status'), merchantAccountId: val('sub_search_merchantAccountId'),
+        }};
+        break;
+
+      case 'plan.all':
+        params = {};
+        break;
+
+      case 'plan.create':
+        params = {
+          name: val('plan_create_name'), id: val('plan_create_id'),
+          price: val('plan_create_price'), billingFrequency: val('plan_create_billingFrequency'),
+          currencyIsoCode: val('plan_create_currencyIsoCode'),
+          numberOfBillingCycles: val('plan_create_numberOfBillingCycles'),
+          description: val('plan_create_description'),
+          trialPeriod: val('plan_create_trialPeriod'),
+          trialDuration: val('plan_create_trialDuration'),
+          trialDurationUnit: val('plan_create_trialDurationUnit'),
+        };
+        break;
+
+      case 'plan.find':
+        params = { planId: val('plan_find_planId') };
+        break;
+
+      case 'plan.update':
+        params = {
+          planId: val('plan_update_planId'), name: val('plan_update_name'),
+          price: val('plan_update_price'), description: val('plan_update_description'),
+        };
+        break;
+    }
+
+    // ── POST to backend ────────────────────────────────────────────────────
+    const resp = await fetch(API_ENDPOINT, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ action, params, credentials: creds }),
+    });
+    const elapsed = Date.now() - t0;
+    const data    = await resp.json();
+    const isError = !data.success && data.error;
+    showResponse(action, data, elapsed, isError);
+
+  } catch (err) {
+    const elapsed = Date.now() - t0;
+    showResponse(action, { success: false, error: err.message }, elapsed, true);
+  } finally {
+    btn.disabled = false;
+    btn.classList.remove('btn-loading');
+    btn.innerHTML = origText;
+  }
+}
+
+// ── Reset form ─────────────────────────────────────────────────────────────────
+function resetForm(action) {
+  const body = document.getElementById('body-' + action);
+  if (!body) return;
+  body.querySelectorAll('input[type="text"], input[type="email"], input[type="password"], textarea').forEach(el => {
+    if (el.dataset.default) el.value = el.dataset.default;
+    else el.value = '';
+  });
+  body.querySelectorAll('input[type="checkbox"]').forEach(el => el.checked = false);
+  body.querySelectorAll('select').forEach(el => el.selectedIndex = 0);
+  const panel = body.querySelector('.response-panel');
+  if (panel) { panel.classList.remove('visible'); panel.innerHTML = ''; }
+}
+
+// Store defaults for reset
+document.addEventListener('DOMContentLoaded', () => {
+  document.querySelectorAll('input[value]').forEach(el => {
+    el.dataset.default = el.value;
+  });
+});
+</script>
+</body>
+</html>
